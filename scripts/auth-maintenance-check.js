@@ -1,18 +1,18 @@
 // Exercise the production cleanup SQL on temporary tables, never real accounts.
 'use strict';
 const assert = require('node:assert/strict');
-require('dotenv').config({ quiet: true });
-const pool = require('../server/db');
+const { loadIntegrationEnvironment, verifyIntegrationDatabase } = require('./integration-environment');
+let pool;
 const { pruneAuthenticationRecords } = require('../server/auth-maintenance');
 async function run() {
-  assert.equal(process.env.NODE_ENV, 'development');
-  const url = new URL(process.env.DATABASE_URL);
-  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+  const config = loadIntegrationEnvironment();
+  pool = require('../server/db');
   const client = await pool.connect();
-  let discard;
+  let discard, began = false;
   try {
-    assert.equal((await client.query('SELECT current_database() AS name')).rows[0].name, 'unimarket_stabilisation');
+    await verifyIntegrationDatabase(client, config);
     await client.query('BEGIN');
+    began = true;
     // Use the actual schema's column types and defaults, but not its foreign keys.
     // Temporary relations shadow the production names only on this connection.
     await client.query('CREATE TEMP TABLE sessions (LIKE public.sessions INCLUDING ALL) ON COMMIT DROP');
@@ -37,9 +37,9 @@ async function run() {
     assert.deepEqual(await pruneAuthenticationRecords(client), {sessions:0,codes:0});
     console.log('PASS cleanup is bounded and repeatable');
   } finally {
-    try { await client.query('ROLLBACK'); }
+    try { if (began) await client.query('ROLLBACK'); }
     catch (error) { discard = error; throw error; }
     finally { client.release(discard); }
   }
 }
-run().catch(error => { console.error('Maintenance check failed:', error.message); process.exitCode=1; }).finally(()=>pool.end());
+run().catch(error => { console.error('Maintenance check failed:', error.message); process.exitCode=1; }).finally(()=>pool?.end());

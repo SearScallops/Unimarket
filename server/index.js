@@ -1,5 +1,17 @@
-// Load secret settings from .env
-require('dotenv').config();
+// The CI child is explicitly guarded and never loads a developer's dotenv.
+const ciMode = process.env.UNIMARKET_INTEGRATION_MODE === 'ci';
+let ciConfig;
+if (ciMode) {
+  try {
+    ciConfig = require('../scripts/integration-environment').validateIntegrationEnvironment(process.env, { http: true });
+    if (!ciConfig.ci || typeof process.send !== 'function') throw new Error('CI child required.');
+  } catch {
+    console.error('Invalid CI server configuration.');
+    process.exit(1);
+  }
+} else {
+  require('dotenv').config();
+}
 const path = require('path');
 const { validateConfig, productionBoundary } = require('./production-config');
 let config;
@@ -90,13 +102,26 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 app.use(requestError);
 
 // Complete required database migrations before accepting requests.
-const { port, host } = config;
+const { port } = config;
+const host = ciMode ? '127.0.0.1' : config.host;
 const { startReservationExpiry } = require('./reservation-expiry');
 const { startServer } = require('./startup');
 
 const { startAuthMaintenance } = require('./auth-maintenance');
 const { runService } = require('./lifecycle');
 
-runService({ pool, start: ({ registerStop, signal }) => startServer({
-  app, pool, port, host, startReservationExpiry, startAuthMaintenance, registerStop, signal
-}) });
+const service = runService({ pool, start: async ({ registerStop, signal }) => {
+  if (ciMode) await require('../scripts/integration-environment').verifyIntegrationDatabase(pool, ciConfig);
+  return startServer({
+    app, pool, port, host, startReservationExpiry, startAuthMaintenance, registerStop, signal
+  });
+} });
+// Only the supervised child can announce that its own listener is ready.
+if (ciMode) service.ready.then(server => {
+  if (server?.listening && process.connected) {
+    process.send({ type: 'unimarket-ci-ready' }, error => {
+      if (error) void service.shutdown('CI readiness failed', true);
+      if (process.connected) process.disconnect();
+    });
+  }
+}).catch(() => {}); // runService handles startup failure.

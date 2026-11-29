@@ -1,9 +1,9 @@
-// Local-only integration check. Synthetic accounts; never attempts live delivery.
+// Guarded integration check. Synthetic accounts; never attempts live delivery.
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-require('dotenv').config({quiet:true});
-const pool = require('../server/db');
+const { loadIntegrationEnvironment, verifyIntegrationDatabase } = require('./integration-environment');
+let pool, base, safeDatabase = false;
 const tag = crypto.randomBytes(8).toString('hex');
 const ids = [];
 async function student(role) {
@@ -17,14 +17,16 @@ async function code(user, age, attempts=0, used=true) {
     VALUES($1,'qa-invalid-hash',now()-$2::int*interval '1 second',now()+ (600-$2::int)*interval '1 second',$3,$4)`,[user.id,age,attempts,used]);
 }
 async function post(route,user,extra={}) {
-  const r=await fetch('http://localhost:3001/api/auth/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:user.email,...extra}),redirect:'manual',signal:AbortSignal.timeout(10000)});
+  const r=await fetch(base+'/api/auth/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:user.email,...extra}),redirect:'manual',signal:AbortSignal.timeout(10000)});
   return {status:r.status,retry:Number(r.headers.get('Retry-After')),body:await r.json()};
 }
 function limited(r,min,max,pattern){assert.equal(r.status,429);assert.ok(r.retry>=min&&r.retry<=max,`Unexpected retry: ${r.retry}`);assert.equal(r.body.retryAfter,r.retry);assert.match(r.body.error,pattern);}
 async function run(){
-  assert.equal(process.env.NODE_ENV,'development');assert.equal(process.env.UNIMARKET_MAIL_MODE,'console');
-  const url=new URL(process.env.DATABASE_URL);assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname));
-  assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'unimarket_stabilisation');
+  const config = loadIntegrationEnvironment({ http: true });
+  base = config.origin;
+  pool = require('../server/db');
+  await verifyIntegrationDatabase(pool, config);
+  safeDatabase = true;
   const cooldown=await student('cooldown');await code(cooldown,20);
   limited(await post('request-code',cooldown),1,40,/requested recently/);
   console.log('PASS cooldown returns a specific Retry-After');
@@ -42,7 +44,8 @@ async function run(){
   console.log('PASS expired verification code returns the correct message');
 }
 run().catch(e=>{console.error('FAIL:',e.message);process.exitCode=1;}).finally(async()=>{
-  try{if(ids.length)await pool.query('DELETE FROM users WHERE id=ANY($1::int[])',[ids]);console.log('Temporary QA accounts removed.');}
+  if (!pool) return;
+  try{if(safeDatabase && ids.length){await pool.query('DELETE FROM users WHERE id=ANY($1::int[]) AND email LIKE $2',[ids,`auth-limits-${tag}-%`]);console.log('Temporary QA accounts removed.');}}
   catch(e){console.error('QA cleanup failed:',e.code||e.name);process.exitCode=1;}
   finally{await pool.end();}
 });

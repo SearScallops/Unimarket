@@ -1,5 +1,7 @@
 # Validation summary — 26 November 2026
 
+This is a historical record. See [continuous integration](continuous-integration.md) for the later Package Q acceptance status and current CI procedures.
+
 Scope: Packages A–M, including the interface refinements and review history. Package N is documentation only. This is a capstone validation record, not a production security certification.
 
 | Check | Result | Evidence |

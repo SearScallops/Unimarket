@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { cleanRemovedPhotos } = require('../server/photo-edit');
-const base = 'http://localhost:3001';
+const { loadIntegrationEnvironment, verifyIntegrationDatabase } = require('./integration-environment');
+let base;
 const tag = crypto.randomBytes(12).toString('hex');
 const ids = [];
 let pool, safeDatabase = false;
@@ -44,13 +45,10 @@ function multipart(buffer, manifest) {
   return form;
 }
 async function run() {
-  require('dotenv').config({quiet:true});
-  assert.equal(process.env.NODE_ENV,'development','Development only');
-  assert.equal(process.env.UNIMARKET_MAIL_MODE,'console','Console mode only');
-  const database = new URL(process.env.DATABASE_URL);
-  assert.ok(['postgres:','postgresql:'].includes(database.protocol) && ['localhost','127.0.0.1','[::1]'].includes(database.hostname) && database.pathname==='/unimarket_stabilisation' && !database.search && !database.hash,'Isolated local database required');
+  const config = loadIntegrationEnvironment({ http: true });
+  base = config.origin;
   pool = require('../server/db');
-  assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'unimarket_stabilisation');
+  await verifyIntegrationDatabase(pool, config);
   safeDatabase = true;
   const owner=await student('owner'), other=await student('other');
   const payload={title:`QA security ${tag}`,price:12.34,category:'other',condition:'good',description:'Synthetic regression fixture'};
@@ -125,4 +123,4 @@ async function run() {
       }
     } finally { await pool.end(); }
   }
-})().catch(error=>{console.error('Security regression failed:',error.code || error.name); if(error.code==='ERR_ASSERTION') console.error(error.message.split('\n')[0]); process.exitCode=1;});
+})().catch(error=>{console.error('Security regression failed:',error.code || error.name); if(error.code==='ERR_ASSERTION' || error.message.startsWith('Integration refused:')) console.error(error.message.split('\n')[0]); process.exitCode=1;});

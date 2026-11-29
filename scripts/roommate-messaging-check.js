@@ -1,10 +1,9 @@
-// Local-only HTTP integration check. Creates and removes its own temporary fixtures.
+// Guarded HTTP integration check. Creates and removes its own temporary fixtures.
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-require('dotenv').config({ quiet: true });
-const pool = require('../server/db');
-const base = 'http://localhost:3001';
+const { loadIntegrationEnvironment, verifyIntegrationDatabase } = require('./integration-environment');
+let pool, base;
 const tag = crypto.randomBytes(8).toString('hex');
 const ids = [];
 let safeDatabase = false;
@@ -35,12 +34,10 @@ function expect(result, status, label) {
   assert.equal(result.status, status, label); return result.body;
 }
 async function run() {
-  assert.equal(process.env.NODE_ENV, 'development', 'Run only in development');
-  assert.equal(process.env.UNIMARKET_MAIL_MODE, 'console', 'Use console mail mode');
-  const url = new URL(process.env.DATABASE_URL);
-  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'Local database required');
-  assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,
-    'unimarket_stabilisation', 'Wrong database; refusing to create fixtures');
+  const config = loadIntegrationEnvironment({ http: true });
+  base = config.origin;
+  pool = require('../server/db');
+  await verifyIntegrationDatabase(pool, config);
   safeDatabase = true;
   const buyer = await student('buyer'), owner = await student('owner'), outsider = await student('outsider');
   const unverified = await student('unverified', false);
@@ -118,6 +115,6 @@ async function run() {
         await pool.query('DELETE FROM users WHERE id=ANY($1::integer[]) AND email LIKE $2', [ids, `roommate-check-${tag}-%`]);
         console.log('Temporary QA accounts and their dependent records removed.');
       }
-    } finally { await pool.end(); }
+    } finally { await pool?.end(); }
   }
 })().catch(error => { console.error('Roommate check failed:', error.code || error.name, error.code ? '' : error.message); process.exitCode = 1; });

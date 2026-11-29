@@ -22,11 +22,12 @@ function gateSetup(env, rows = [{ id: 7 }]) {
   vm.runInNewContext(source('requireUser.js'), { module, console,
     require(name) {
       if (name === 'crypto') return crypto;
+      if (name === './auth-rules') return require('../server/auth-rules');
       if (name === './mail') return { mailMode: () => mail.mailMode(env) };
       if (name === './db') return { async query(sql, params) { calls.push({ sql, params }); return { rows }; } };
       throw Error(name);
     } });
-  const req = { cookies: { session: 'test-session' } };
+  const req = { cookies: { session: 'a'.repeat(64) } };
   const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
   let next = false;
   return { calls, req, res, async run() { await module.exports(req, res, () => { next = true; }); return next; } };

@@ -25,15 +25,22 @@
     container.replaceChildren();
     for (const item of listings) {
       const card = el('article', undefined, 'discovery-card');
+      const available = ['active','reserved'].includes(item.status);
+      const itemUrl = '/item.html?id=' + encodeURIComponent(item.id);
       if (item.photo_url) {
         const img = el('img'); img.alt = ''; img.loading = 'lazy';
         img.src = item.photo_url;
-        img.addEventListener('error', () => img.remove());
-        card.append(img);
+        const photo = el(available ? 'a' : 'div', undefined, 'discovery-photo');
+        if (available) {
+          photo.href = itemUrl;
+          photo.setAttribute('aria-label', 'View listing: ' + item.title);
+        }
+        img.addEventListener('error', () => photo.remove());
+        photo.append(img);
+        card.append(photo);
       }
-      const available = ['active','reserved'].includes(item.status);
       const title = el(available ? 'a' : 'span', item.title);
-      if (available) title.href = '/item.html?id=' + encodeURIComponent(item.id);
+      if (available) title.href = itemUrl;
       card.append(title, el('strong', price(item.price_cents)),
         el('p', item.status === 'reserved' ? 'Reserved' : available ? String(item.condition || '').replaceAll('_', ' ') : 'Sold / unavailable'));
       if (onRemove) {

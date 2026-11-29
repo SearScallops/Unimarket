@@ -58,16 +58,20 @@ function renderListings(listings) {
   const saveControls = [];
   listings.forEach(item => {
     const wrapper = createElement('article', 'listing-tile');
-    const card = createElement('a', 'card');
-    card.href = `/item.html?id=${encodeURIComponent(item.id)}`;
+    const card = createElement('div', 'card');
+    const itemUrl = `/item.html?id=${encodeURIComponent(item.id)}`;
 
-    // Photo (or the "Photo" placeholder from the design)
-    const photo = createElement('div', 'card-photo');
-    if (item.photo_url) {
-      const img = document.createElement('img');
-      img.src = item.photo_url;
-      img.alt = item.title;
-      img.onerror = () => { photo.innerHTML = photoIcon; };
+    // Browse shows one cover image. Only the item page mounts an interactive gallery.
+    const photo = createElement('a', 'card-photo');
+    photo.href = itemUrl;
+    photo.setAttribute('aria-label', 'View listing: ' + item.title);
+    const sources = window.UniMarketPhotoGallery.photoSources(item.photo_urls, item.photo_url);
+    if (sources.length) {
+      const img = createElement('img');
+      img.src = sources[0].url;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.addEventListener('error', () => { img.src = '/placeholder.svg'; }, { once: true });
       photo.appendChild(img);
     } else {
       photo.innerHTML = photoIcon; // fixed icon, no user text
@@ -75,7 +79,9 @@ function renderListings(listings) {
     }
 
     // Price, title, and one small details line
-    const body = createElement('div', 'card-body');
+    const body = createElement('a', 'card-body');
+    body.href = itemUrl;
+    body.setAttribute('aria-label', 'View listing: ' + item.title);
     body.appendChild(createElement('span', 'card-price', formatPrice(item.price_cents)));
     body.appendChild(createElement('span', 'card-title', item.title));
 

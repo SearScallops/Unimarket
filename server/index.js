@@ -1,6 +1,16 @@
 // Load secret settings from .env
 require('dotenv').config();
 const path = require('path');
+const { validateConfig, productionBoundary } = require('./production-config');
+let config;
+try {
+  config = validateConfig(process.env, { mailMode: require('./mail').mailMode });
+} catch (error) {
+  // Validation errors name the setting, never its value.
+  console.error(error.message.startsWith('Invalid configuration:') ? error.message : 'Unable to initialise configuration.');
+  process.exit(1);
+}
+if (config.production) process.env.UNIMARKET_UPLOAD_DIR = config.uploadDir;
 
 const express = require('express');
 const cookieParser = require('cookie-parser');
@@ -15,13 +25,15 @@ const bookRoutes = require('./routes/books');
 const roommateRoutes = require('./routes/roommates');
 
 const app = express();
-const { sameOriginWrite, securityHeaders, noStore } = require('./http-security');
+const { sameOriginWrite, securityHeaders, noStore, requestError } = require('./http-security');
 app.disable('x-powered-by');
 app.use(securityHeaders);
-app.use('/api', noStore, sameOriginWrite);
+app.use('/api', noStore);
+app.use(productionBoundary(config));
+app.use('/api', sameOriginWrite);
 
 // Let the server read JSON sent from the app
-app.use(express.json());
+app.use(express.json({ limit: '100kb', strict: true, inflate: false }));
 
 // Let the server read cookies (the login ticket)
 app.use(cookieParser());
@@ -68,19 +80,23 @@ app.get('/api/health', async (req, res) => {
     const result = await pool.query('SELECT COUNT(*) AS students FROM users');
     res.json({ status: 'ok', database: 'connected', students: Number(result.rows[0].students) });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ status: 'error', database: 'not connected' });
+    console.error('Database health check failed:', err.code || err.name);
+    res.status(503).json({ status: 'error', database: 'not connected' });
   }
 });
 
+// Unknown API routes and parser/handler failures have consistent, safe responses.
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+app.use(requestError);
+
 // Complete required database migrations before accepting requests.
-const port = process.env.PORT || 3000;
+const { port, host } = config;
 const { startReservationExpiry } = require('./reservation-expiry');
 const { startServer } = require('./startup');
 
-startServer({ app, pool, port, startReservationExpiry }).catch(async (err) => {
-  console.error('UniMarket startup failed:', err.message);
-  process.exitCode = 1;
-  try { await pool.end(); }
-  catch (closeErr) { console.error('Database shutdown failed:', closeErr.code || closeErr.name); }
-});
+const { startAuthMaintenance } = require('./auth-maintenance');
+const { runService } = require('./lifecycle');
+
+runService({ pool, start: ({ registerStop, signal }) => startServer({
+  app, pool, port, host, startReservationExpiry, startAuthMaintenance, registerStop, signal
+}) });

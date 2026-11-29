@@ -9,6 +9,7 @@
 .discovery-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 .discovery-card { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
 .discovery-card a { color: var(--link); font-weight: 600; overflow-wrap: anywhere; }
+.discovery-photo { display: block; }
 .discovery-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--photo-bg); }
 .discovery-card strong { font-size: 1.1rem; }
 .discovery-card .discovery-button { margin-top: auto; }

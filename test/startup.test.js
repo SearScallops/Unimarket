@@ -40,28 +40,73 @@ test('listen failure prevents the worker and success log', async () => {
   assert.deepEqual(events, [['listen', 3001]]);
 });
 
-test('required migration is read and executed as one query', async () => {
-  const queries = [];
-  await runStartupMigrations({ query: async sql => queries.push(sql) }, {
-    readFile: async (file, encoding) => {
-      assert.match(file, /roommate-messaging\.sql$/);
-      assert.equal(encoding, 'utf8');
-      return 'SELECT 1; SELECT 2;';
-    }
-  });
-  assert.deepEqual(queries, ['SELECT 1; SELECT 2;']);
-});
+const sql = 'SELECT 1; SELECT 2;';
+const checksum = require('node:crypto').createHash('sha256').update(sql).digest('hex');
+function migrationFixture({ recorded, fail, rollbackFails = false } = {}) {
+  const queries = [], releases = [];
+  const error = Object.assign(new Error('sensitive database detail'), { code: '42P01' });
+  const client = {
+    async query(statement, params) {
+      queries.push({ statement, params });
+      if (statement === fail || (rollbackFails && statement === 'ROLLBACK')) throw error;
+      return { rows: statement.startsWith('SELECT checksum') && recorded !== undefined ? [{checksum:recorded}] : [] };
+    },
+    release(value) { releases.push(value); }
+  };
+  return { pool: { async connect() { return client; } }, queries, releases, error };
+}
+const readFile = async (file, encoding) => {
+  assert.match(file, /roommate-messaging\.sql$/);
+  assert.equal(encoding, 'utf8');
+  return sql;
+};
 
-test('migration query errors propagate without exposing database error text', async () => {
-  const err = Object.assign(new Error('sensitive database detail'), { code: '42P01' });
-  await assert.rejects(runStartupMigrations({ query: async () => { throw err; } }, {
-    readFile: async () => 'SELECT 1;'
-  }), e => e.cause === err && e.message === 'Startup migration roommate-messaging.sql failed (42P01).');
+test('migration holds a transaction lock before DDL and records the checksum before commit', async () => {
+  const f = migrationFixture();
+  await runStartupMigrations(f.pool, { readFile });
+  const statements = f.queries.map(q => q.statement);
+  assert.equal(statements[0], 'BEGIN');
+  assert.ok(statements.findIndex(s => s.includes('pg_advisory_xact_lock')) < statements.findIndex(s => s.startsWith('CREATE TABLE')));
+  assert.ok(statements.includes(sql));
+  assert.deepEqual(f.queries.at(-2).params, ['roommate-messaging.sql', checksum]);
+  assert.match(statements.at(-2), /^INSERT INTO public.unimarket_schema_migrations/);
+  assert.equal(statements.at(-1), 'COMMIT');
+  assert.deepEqual(f.releases, [undefined]);
 });
-
-test('missing migration file prevents execution and fails startup', async () => {
+test('recorded migrations are skipped without rewriting their ledger records', async () => {
+  const f = migrationFixture({ recorded: checksum });
+  await runStartupMigrations(f.pool, { readFile });
+  assert.ok(!f.queries.some(q => q.statement === sql || q.statement.startsWith('INSERT INTO')));
+  assert.equal(f.queries.at(-1).statement, 'COMMIT');
+});
+test('checksum mismatch refuses startup and rolls back instead of applying edited SQL', async () => {
+  const f = migrationFixture({ recorded: '0'.repeat(64) });
+  await assert.rejects(runStartupMigrations(f.pool, { readFile }), /MIGRATION_CHECKSUM_MISMATCH/);
+  assert.ok(!f.queries.some(q => q.statement === sql));
+  assert.equal(f.queries.at(-1).statement, 'ROLLBACK');
+  assert.equal(f.releases.length, 1);
+});
+test('Windows CRLF and LF produce the same migration checksum', async () => {
+  const a = migrationFixture(), b = migrationFixture();
+  await runStartupMigrations(a.pool, { readFile: async () => 'SELECT 1;\r\nSELECT 2;' });
+  await runStartupMigrations(b.pool, { readFile: async () => 'SELECT 1;\nSELECT 2;' });
+  assert.deepEqual(a.queries.at(-2).params, b.queries.at(-2).params);
+});
+test('migration errors roll back and do not disclose database details or record success', async () => {
+  const f = migrationFixture({ fail: sql });
+  await assert.rejects(runStartupMigrations(f.pool, { readFile }), e => e.cause === f.error && e.message === 'Startup migration roommate-messaging.sql failed (42P01).');
+  assert.equal(f.queries.at(-1).statement, 'ROLLBACK');
+  assert.ok(!f.queries.some(q => q.statement.startsWith('INSERT INTO')));
+  assert.equal(f.releases.length, 1);
+});
+test('failed rollback discards the connection rather than returning it to the pool', async () => {
+  const f = migrationFixture({ fail: sql, rollbackFails: true });
+  await assert.rejects(runStartupMigrations(f.pool, { readFile }));
+  assert.deepEqual(f.releases, [f.error]);
+});
+test('missing migration file prevents connection acquisition and fails startup', async () => {
   const err = Object.assign(new Error('file not found'), { code: 'ENOENT' });
-  await assert.rejects(runStartupMigrations({ query: async () => assert.fail('must not query') }, {
+  await assert.rejects(runStartupMigrations({ connect: async () => assert.fail('must not connect') }, {
     readFile: async () => { throw err; }
   }), e => e.cause === err && /ENOENT/.test(e.message));
 });

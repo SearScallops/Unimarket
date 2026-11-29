@@ -17,7 +17,10 @@
     for(const item of listings){
       const card=el('article',null,'discovery-card');
       const link=el('a',item.title);link.href='/item.html?id='+encodeURIComponent(item.id);
-      if(item.photo_url){const img=el('img');img.src=item.photo_url;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();card.append(img);}
+      if(item.photo_url){
+        const photo=el('a',null,'discovery-photo');photo.href=link.href;photo.setAttribute('aria-label','View listing: '+item.title);
+        const img=el('img');img.src=item.photo_url;img.alt='';img.loading='lazy';img.onerror=()=>photo.remove();photo.append(img);card.append(photo);
+      }
       card.append(link,el('strong',price(item.price_cents)),el('p',[item.condition?.replaceAll('_',' '),item.department,item.course_number].filter(Boolean).join(' · ')));
       if(item.saves!=null)card.append(el('p',`${item.saves} recent ${item.saves===1?'save':'saves'}`));
       container.append(card);

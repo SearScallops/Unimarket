@@ -44,31 +44,9 @@ function postedAgo(dateText) {
   return `Posted ${days} days ago`;
 }
 
-// Show photo number "which" (0, 1, 2) with a "1 / 3" counter you can tap
+// Open the interactive gallery when listing photos are available.
 function showPhotos(photos, title) {
-  const box = document.getElementById('photo');
-  const counter = document.getElementById('photo-count');
-  let which = 0;
-
-  const img = document.createElement('img');
-  img.className = 'photo-img';
-  img.alt = title;
-  box.querySelector('.photo-placeholder').replaceWith(img);
-
-  function draw() {
-    img.src = photos[which].url;
-    counter.textContent = `${which + 1} / ${photos.length}`;
-    counter.setAttribute('aria-label', `Photo ${which + 1} of ${photos.length}. Show next photo`);
-  }
-
-  if (photos.length > 1) {
-    counter.hidden = false;
-    counter.title = 'Next photo';
-    const next = () => { which = (which + 1) % photos.length; draw(); };
-    counter.addEventListener('click', next);
-    img.addEventListener('click', next);
-  }
-  draw();
+  window.UniMarketPhotoGallery.mount(document.getElementById('photo'), photos, title);
 }
 
 // "like_new" -> "Like New", "textbooks" -> "Textbooks"
@@ -83,6 +61,37 @@ function formatLabel(text) {
 function setText(id, value) {
   document.getElementById(id).textContent = value ?? '';
 }
+
+// Owner actions are never revealed from a URL parameter or local storage.
+async function showOwnerActions(listing) {
+  const menu = document.getElementById('listing-owner-menu');
+  const edit = document.getElementById('edit-own-listing');
+  menu.hidden = true;
+  menu.open = false;
+  edit.hidden = true;
+  try {
+    const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return;
+    const {user} = await response.json();
+    if (!user?.id || String(user.id) !== String(listing.seller_id)) return;
+    if (listing.status === 'active') {
+      edit.href = '/post.html?edit=' + encodeURIComponent(listing.id) + '&from=item';
+      edit.hidden = false;
+    }
+    menu.hidden = false;
+  } catch { /* The public item remains usable; ownership is not established. */ }
+}
+const ownerMenu = document.getElementById('listing-owner-menu');
+document.addEventListener('click', event => {
+  if (ownerMenu.open && !ownerMenu.contains(event.target)) ownerMenu.open = false;
+});
+ownerMenu.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && ownerMenu.open) {
+    ownerMenu.open = false;
+    ownerMenu.querySelector('summary').focus();
+  }
+});
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 // ---------- 3. Load the listing ----------
 async function loadListing() {
@@ -156,6 +165,7 @@ async function loadListing() {
     // Swap "Loading..." for the real content
     statusEl.hidden = true;
     itemEl.hidden = false;
+    showOwnerActions(listing);
     window.UniMarketDiscovery?.initItem(listing);
     const offerLink = document.getElementById('offer-link');
     const reserved = listing.status === 'reserved';

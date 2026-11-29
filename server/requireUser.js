@@ -1,11 +1,12 @@
 const crypto = require('crypto');
 const pool = require('./db');
 const { mailMode } = require('./mail');
+const { validSessionToken } = require('./auth-rules');
 
 // Gatekeeper: only lets logged-in, verified students through
 async function requireUser(req, res, next) {
-  const token = req.cookies.session;
-  if (!token) {
+  const token = req.cookies?.session;
+  if (!validSessionToken(token)) {
     return res.status(401).json({ error: 'Please log in.' });
   }
 
@@ -35,7 +36,7 @@ async function requireUser(req, res, next) {
     req.user = result.rows[0];
     next();
   } catch (err) {
-    console.error(err);
+    console.error('Session lookup:',err.code||err.name);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 }

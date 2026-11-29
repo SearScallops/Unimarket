@@ -183,6 +183,7 @@ body {
   gap: 4px;
   color: var(--muted);
   font-size: 0.8125rem;
+  text-decoration: none;
 }
 .card-photo img { width: 100%; height: 100%; object-fit: cover; }
 .card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
@@ -257,3 +258,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .toolbar { flex-wrap: wrap; gap: 8px; }
 .toolbar .filter-btn { width: 44px; height: 44px; color: var(--link); background: var(--surface); border: 1px solid var(--field); }
 .toolbar .filter-btn[aria-expanded="true"] { color: var(--on-orange); background: var(--orange); }
+
+/* Listing details remain a separate accessible link from photo controls. */
+.card-body { color: inherit; text-decoration: none; flex: 1; }
+.card-body:focus-visible { outline-offset: -3px; }
+.listing-tile .wishlist-heart { z-index: 2; }

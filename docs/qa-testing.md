@@ -13,7 +13,7 @@ Goal: find defects, not merely confirm happy paths. Use only an authorised local
 
 | ID | Try to break | Expected result / bug signal |
 | --- | --- | --- |
-| QA-01 | Login with wrong domain, malformed email, wrong/expired/reused code; request codes repeatedly | Invalid requests denied; 60s cooldown, five requests/hour, five failed attempts and one-use codes enforced; no unintended session |
+| QA-01 | Login with wrong domain, malformed email, wrong/expired/reused code; request codes repeatedly | Invalid requests denied; 60s cooldown, ten requests/hour, five failed attempts per code, ten across resends (conservative 70-minute issuance window) and one-use codes enforced; no unintended session |
 | QA-02 | Sign out in one tab and refresh protected pages in another; try back/forward and offline mode | Session invalidated; no private data recoverable from cache |
 | QA-03 | As C or logged out, request A/B messages, deals, tickets, preferences and moderation APIs using fixture IDs | Unauthorised reads/writes rejected (401/403/404 as appropriate); no private payload or changed records |
 | QA-04 | As C, attempt to edit/delete A's listing, upload to it, or change A's profile via replayed QA requests | Ownership enforced server-side; A's records unchanged |

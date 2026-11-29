@@ -12,6 +12,7 @@ function setup(responses = [], body = { roommate_post_id: 12, seller_id: 99, buy
   const router = { use(fn) { middleware.push(fn); } };
   for (const method of ['get', 'post', 'patch']) router[method] = (path, fn) => { routes[method + path] = fn; };
   vm.runInNewContext(source, { require(name) {
+    if (name === '../http-security') return require('../server/http-security');
     if (name === 'express') return { Router: () => router };
     if (name === '../requireUser') return requireUser;
     if (name === '../safety-rules') return { safetyError };

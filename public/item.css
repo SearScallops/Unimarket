@@ -260,3 +260,11 @@ a:focus-visible, button:focus-visible {
 .save { color: var(--link); }
 .save[aria-pressed="true"] svg { fill: currentColor; }
 .dimension-line { overflow-wrap: anywhere; }
+
+/* Owner-only menu, above the photo gallery and its navigation controls. */
+.listing-owner-menu { position: absolute; top: 16px; right: 16px; z-index: 3; }
+.listing-owner-menu summary { width: 44px; height: 44px; margin-left: auto; border-radius: 50%; background: var(--surface); color: var(--ink); display: grid; place-items: center; list-style: none; cursor: pointer; box-shadow: 0 1px 4px rgba(20,33,61,.2); }
+.listing-owner-menu summary::-webkit-details-marker { display: none; }
+.listing-owner-options { margin-top: 6px; min-width: 160px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 3px 12px rgba(20,33,61,.2); overflow: hidden; }
+.listing-owner-options a { display: block; color: var(--ink); padding: 12px 16px; text-decoration: none; }
+.listing-owner-options a:hover, .listing-owner-options a:focus-visible { background: var(--photo-bg); }

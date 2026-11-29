@@ -1,3 +1,4 @@
+const { safeErrorId } = require('../http-security');
 const express = require('express');
 const pool = require('../db');
 const requireUser = require('../requireUser');
@@ -27,7 +28,7 @@ const participant = `(c.buyer_id = $1 OR c.seller_id = $1)`;
 
 function fail(res, err) {
   if (safetyError(err,res)) return;
-  console.error('Messaging error:', err);
+  console.error('Messaging error:', safeErrorId(err));
   res.status(500).json({ error: 'Unable to complete the messaging request.' });
 }
 

@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const pool = require('../db');
 const requireUser = require('../requireUser');
+const { sendCode } = require('../mailer');
 
 const router = express.Router();
 
@@ -56,7 +57,8 @@ router.post('/request-code', async (req, res) => {
       [userId, hashCode(code)]
     );
 
-    console.log(`[DEV] Verification code for ${email}: ${code}`);
+        // Email the code (or print it in the server window if Gmail isn't set up)
+    await sendCode(email, code);
 
     res.json({ ok: true, message: 'Code sent! Check your email.' });
   } catch (err) {

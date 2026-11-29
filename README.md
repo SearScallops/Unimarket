@@ -18,13 +18,22 @@ UniMarket is a Progressive Web App (PWA): it runs in any browser and can be adde
 | Messaging | Private chat between a buyer and seller about a listing, with an inbox and unread counts |
 | Profiles | Your own profile (edit, log out) and other students' profiles with their listings and ratings |
 | Roommate finder | Post a roommate ad with budget, move-in date, lease length and on/off campus; filter by location and budget |
+| Offers and reservations | Buyers make offers, sellers accept and reserve items, and unconfirmed reservations expire |
+| Campus meetups | Suggested campus meeting spots and recurring seller availability |
+| Saved items and alerts | Wishlist, recently viewed, saved searches, price alerts and notifications |
+| Recommendations | Personalised suggestions (off unless the student turns them on) and textbook requests by class |
+| Seller tools | Listing drafts, price guidance, duplicate listing and a listing overview |
+| Community safety | Report and block users, disputes, a help center and support tickets |
+| Moderation | Moderators can review reports and suspend accounts |
+| Settings | Accessibility and appearance options, notification and privacy preferences |
+| Login protection | At most 5 codes an hour, a 60-second wait between codes and 5 tries per code |
 
 ## Tech stack
 
 - **Front end:** HTML, CSS and JavaScript (no framework)
 - **Back end:** Node.js with Express
 - **Database:** PostgreSQL (plain SQL, our own schema)
-- **Other libraries:** `pg`, `cookie-parser`, `dotenv`, `multer` (photo uploads), `@ericblade/quagga2` (barcode scanning)
+- **Other libraries:** `pg`, `cookie-parser`, `dotenv`, `multer` (photo uploads), `@ericblade/quagga2` (barcode scanning), `nodemailer` (email codes)
 
 ## Setup
 
@@ -40,29 +49,31 @@ cd Unicode
 npm install
 ```
 
-### 2. Create the database
+### 2. Create a new, empty database
 
 Open **SQL Shell (psql)** and log in as the `postgres` user, then run:
 
 ```sql
 CREATE USER unimarket WITH PASSWORD 'choose-a-password';
 CREATE DATABASE unimarket OWNER unimarket;
+\c unimarket
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 ```
 
-### 3. Create the tables
+The last line turns on the search add-on that Browse uses. It needs the `postgres` user, so run it before step 3.
 
-Log in to SQL Shell again, this time with **Database:** `unimarket` and **Username:** `unimarket`. Then run these in order (change the path to where your folder is):
+### 3. Create the tables and sample data
+
+Log in to SQL Shell again, this time with **Database:** `unimarket` and **Username:** `unimarket`. Then run these two lines (change the path to where your folder is):
 
 ```
-\i 'C:/Users/YOURNAME/Documents/GitHub/Unicode/db/schema.sql'
-\i 'C:/Users/YOURNAME/Documents/GitHub/Unicode/db/messaging.sql'
-\i 'C:/Users/YOURNAME/Documents/GitHub/Unicode/db/isbn.sql'
+\i 'C:/Users/YOURNAME/Documents/GitHub/Unicode/db/setup.sql'
 \i 'C:/Users/YOURNAME/Documents/GitHub/Unicode/db/seed.sql'
 ```
 
-Use forward slashes `/` in the path. Run `seed.sql` **only once**, because running it again duplicates the sample listings.
+`setup.sql` builds all 25 tables in the right order. It **only works on a new, empty database**: if it says the schema isn't empty, make a new database instead. `seed.sql` adds 4 sample students and 10 sample listings with photos. Run it once.
 
-If you already ran `seed.sql` before the photos were added, don't run it again. Copy only the `INSERT INTO listing_photos` block at the bottom of `seed.sql` into SQL Shell.
+Use forward slashes `/` in the path.
 
 ### 4. Add your settings file
 
@@ -73,7 +84,16 @@ DATABASE_URL=postgres://unimarket:choose-a-password@localhost:5432/unimarket
 PORT=3000
 ```
 
-**Never commit `.env`.** It holds your database password. `.gitignore` already keeps it, `node_modules` and `uploads` out of GitHub.
+To email the login codes, add a Gmail account and its 16-letter **app password** (no spaces):
+
+```
+GMAIL_USER=yourapp@gmail.com
+GMAIL_APP_PASSWORD=abcdefghijklmnop
+```
+
+Without these two lines, the code prints in the server window instead, which is fine for local testing.
+
+**Never commit `.env`.** It holds your passwords. `.gitignore` already keeps it, `node_modules` and `uploads` out of GitHub.
 
 ### 5. Start the server
 
@@ -85,7 +105,7 @@ Open **http://localhost:3000**. `--watch` restarts the server when you save a fi
 
 ### 6. Log in
 
-Enter a UT Tyler email on the login page. The 6-digit code is printed in the Command Prompt window where the server is running:
+Enter a UT Tyler email on the login page. With Gmail set up, the 6-digit code arrives by email (check Junk if it doesn't show up). Without Gmail, it prints in the Command Prompt window where the server is running:
 
 ```
 [DEV] Verification code for you@patriots.uttyler.edu: 123456
@@ -95,17 +115,23 @@ Enter a UT Tyler email on the login page. The 6-digit code is printed in the Com
 
 ```
 db/
+  setup.sql         runs every table script below in order (new database only)
   schema.sql        users, codes, sessions, listings, photos, ratings, roommate posts
-  messaging.sql     conversations and messages
+  messaging.sql     conversations and messages (plus message-replies.sql)
   isbn.sql          ISBN column for textbook listings
+  *.sql             offers, meetups, notifications, safety, reputation, support and more
   seed.sql          4 sample students, 10 sample listings and their photos
 server/
   index.js          starts Express and connects all the routes
   db.js             PostgreSQL connection
+  mail.js           emails the login codes (Gmail)
   requireUser.js    login check used by protected routes
   isbn.js           ISBN-10 / ISBN-13 validation
-  routes/           auth, listings, photos, ratings, profiles, messages, books, roommates
+  routes/           auth, listings, photos, ratings, profiles, messages, books, roommates,
+                    transactions, notifications, safety, moderation, support and more
 public/             every page (HTML, CSS, JS) and images
+test/               automated tests (run with npm test)
+docs/               QA checklist and feature notes
 uploads/            photos students upload (not committed)
 ```
 
@@ -118,10 +144,12 @@ uploads/            photos students upload (not committed)
 - Pages show user text with `textContent`, not `innerHTML`, so it is protected from script injection.
 - Every form is checked again on the server, and the database has CHECK and UNIQUE rules as a backup.
 - Photo uploads are limited to JPG, PNG and WEBP, 5 MB each, 3 per listing.
+- Login codes are rate limited: 5 an hour, 60 seconds apart, 5 tries each.
+- Suspended accounts are logged out and blocked.
+- 119 automated tests (`npm test`).
 
 ## Known limitations
 
-- Verification codes are printed in the server window instead of emailed. Sending real email needs an email service before UniMarket can go online.
 - UniMarket runs locally and is not hosted yet, so the "Get the app" QR code is a placeholder.
 - Messaging works for item listings. The roommate finder's "Message them" button is coming soon.
 - Live barcode scanning needs HTTPS or localhost.
@@ -130,11 +158,11 @@ uploads/            photos students upload (not committed)
 
 | Name | Built |
 |---|---|
-| Cassidy | Project setup, landing page, sign-up and login, seller ratings, roommate finder, listing photos, bug fixes and merging everyone's work |
+| Cassidy | Project setup, landing page, sign-up and login, emailed login codes, seller ratings, roommate finder, listing photos, bug fixes and merging everyone's work |
 | Tay | Item page and sample data |
 | Kenny | Photo uploads |
 | Cade | Browse, search and filters |
 | Alaiya | Post an Item and My Listings |
-| Gia | Profiles, messaging and ISBN lookup |
+| Gia | Profiles, messaging, ISBN lookup, offers and reservations, safety and moderation, settings, notifications and automated tests |
 
 UT Tyler student project. Not an official university service.

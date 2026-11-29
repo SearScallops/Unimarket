@@ -1,5 +1,5 @@
 -- UniMarket database schema
--- Rebuilds every table. Safe to run more than once.
+-- Base schema only. For a fresh database use db/setup.sql.
 
 -- Students
 CREATE TABLE IF NOT EXISTS users (

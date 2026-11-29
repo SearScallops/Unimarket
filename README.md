@@ -91,7 +91,7 @@ GMAIL_USER=yourapp@gmail.com
 GMAIL_APP_PASSWORD=abcdefghijklmnop
 ```
 
-Without these two lines, the code prints in the server window instead, which is fine for local testing.
+For local testing, set `UNIMARKET_MAIL_MODE=console` to print codes in the server window without sending email. Otherwise Gmail is selected when both credentials are present; Resend is also supported. An incomplete configuration without a working provider fails rather than printing codes. Production requires email delivery and rejects console mode.
 
 **Never commit `.env`.** It holds your passwords. `.gitignore` already keeps it, `node_modules` and `uploads` out of GitHub.
 

@@ -93,9 +93,19 @@ async function startRoommateConversation(req, res) {
       [postId, req.user.id, post.user_id]);
     if (existing.rows.length) return res.json({ id: existing.rows[0].id });
     if (post.status !== 'active' || !post.verified) return res.status(404).json({ error: 'This roommate post is no longer available.' });
+    // Recheck availability under row locks. Removal or account changes must either
+    // finish before this insertion or wait until it completes.
+    // Match the partial unique index so simultaneous requests return the same ID.
     const result = await pool.query(
-      `INSERT INTO conversations (roommate_post_id, buyer_id, seller_id) VALUES ($1, $2, $3) RETURNING id`,
-      [postId, req.user.id, post.user_id]);
+      `INSERT INTO conversations (roommate_post_id, buyer_id, seller_id)
+       SELECT r.id, $2, r.user_id FROM roommate_posts r JOIN users u ON u.id = r.user_id
+       WHERE r.id = $1 AND r.user_id = $3 AND r.user_id <> $2
+         AND r.status = 'active' AND u.verified AND u.suspended_at IS NULL
+       FOR SHARE OF r, u
+       ON CONFLICT (roommate_post_id, buyer_id, seller_id) WHERE roommate_post_id IS NOT NULL
+       DO UPDATE SET roommate_post_id = EXCLUDED.roommate_post_id
+       RETURNING id`, [postId, req.user.id, post.user_id]);
+    if (!result.rows.length) return res.status(404).json({ error: 'This roommate post is no longer available.' });
     res.json({ id: result.rows[0].id });
   } catch (err) { fail(res, err); }
 }

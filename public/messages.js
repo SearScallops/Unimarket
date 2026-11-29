@@ -2,6 +2,7 @@ const el = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 let conversationId = params.get('id');
 const listingId = params.get('listing');
+const roommatePostId = params.get('roommate');
 let conversations = [];
 let refreshPromise = null;
 let stopped = false;
@@ -57,6 +58,7 @@ function element(tag, cls, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+function formatSubject(c) { return c.roommate_post_id ? 'Roommate · $' + Math.round(c.price_cents / 100) + '/mo' : formatPrice(c.price_cents); }
 function formatPrice(cents) { return cents === 0 ? 'Free' : '$' + (cents / 100).toFixed(2); }
 function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(s => s.charAt(0).toUpperCase()).join(''); }
 function timestamp(value) {
@@ -92,7 +94,7 @@ function renderInbox() {
     const link = element('a', 'conversation' + (c.unread_count ? ' unread-thread' : ''));
     link.href = '/messages.html?id=' + encodeURIComponent(c.id);
     const copy = element('div', 'conversation-copy');
-    copy.append(element('strong', '', c.other_name), element('span', 'conversation-item', c.listing_title + ' · ' + formatPrice(c.price_cents)), element('span', 'preview', c.last_message || 'No messages yet'));
+    copy.append(element('strong', '', c.other_name), element('span', 'conversation-item', c.listing_title + ' · ' + formatSubject(c)), element('span', 'preview', c.last_message || 'No messages yet'));
     const meta = element('div', 'conversation-meta');
     meta.append(element('span', '', timestamp(c.last_at)));
     if (c.unread_count) meta.append(element('span', 'unread', c.unread_count + ' unread'));
@@ -356,8 +358,9 @@ async function refreshChat() {
   el('other-profile').href = '/profile.html?id=' + encodeURIComponent(c.other_id);
   el('other-profile').hidden = false;
   el('listing-title').textContent = c.listing_title;
-  el('listing-info').textContent = formatPrice(c.price_cents) + (c.listing_status !== 'active' ? ' · ' + c.listing_status : '');
-  el('listing-link').href = '/item.html?id=' + encodeURIComponent(c.listing_id);
+  el('listing-info').textContent = formatSubject(c) + (c.listing_status !== 'active' ? ' · ' + c.listing_status : '');
+  el('listing-link').href = c.roommate_post_id ? '/roommates.html' : '/item.html?id=' + encodeURIComponent(c.listing_id);
+  el('listing-link').textContent = c.roommate_post_id ? 'View roommate ads ›' : 'View item ›';
   el('listing-link').hidden = c.listing_status !== 'active';
   el('chat').hidden = false;
   contactBlocked = Boolean(c.contact_blocked);
@@ -407,8 +410,8 @@ el('message-form').addEventListener('submit', async event => {
 });
 async function start() {
   try {
-    if (listingId && !conversationId) {
-      const data = await api('/conversations', json('POST', { listing_id: listingId }));
+    if ((listingId || roommatePostId) && !conversationId) {
+      const data = await api('/conversations', json('POST', roommatePostId ? { roommate_post_id: roommatePostId } : { listing_id: listingId }));
       conversationId = String(data.id);
       history.replaceState(null, '', '/messages.html?id=' + encodeURIComponent(conversationId));
     }

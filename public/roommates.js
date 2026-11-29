@@ -88,13 +88,10 @@ function showPosts(posts) {
       remove.addEventListener('click', () => removePost(p.id, remove));
       bottom.append(remove);
     } else {
-      const msg = el('button', 'small-btn', 'Message them');
-      msg.type = 'button';
-      const soon = el('p', 'soon', 'Messaging is coming soon.');
-      soon.hidden = true;
-      msg.addEventListener('click', () => { soon.hidden = false; });
+      const msg = el('a', 'small-btn', 'Message them');
+      msg.href = myId ? '/messages.html?roommate=' + encodeURIComponent(p.id) : '/login.html';
       bottom.append(msg);
-      card.append(bottom, soon);
+      card.append(bottom);
       postsBox.append(card);
       return;
     }

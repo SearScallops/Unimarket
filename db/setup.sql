@@ -21,3 +21,4 @@ END $$;
 \ir meetups.sql
 \ir support.sql
 \ir integration.sql
+\ir roommate-messaging.sql

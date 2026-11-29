@@ -15,10 +15,13 @@ function validId(value) {
 }
 
 // Only participants can access a conversation. Never return email addresses.
-const conversationFields = `c.id, c.listing_id, c.buyer_id, c.seller_id,
-  l.title AS listing_title, l.price_cents, l.status AS listing_status,
+// A conversation is about either a listing or a roommate ad (roommate_post_id).
+const conversationFields = `c.id, c.listing_id, c.roommate_post_id, c.buyer_id, c.seller_id,
+  COALESCE(l.title, r.title) AS listing_title, COALESCE(l.price_cents, r.budget_cents) AS price_cents,
+  COALESCE(l.status, r.status) AS listing_status,
   u.id AS other_id, u.display_name AS other_name, u.verified AS other_verified`;
-const conversationJoins = `FROM conversations c JOIN listings l ON l.id = c.listing_id
+const conversationJoins = `FROM conversations c LEFT JOIN listings l ON l.id = c.listing_id
+  LEFT JOIN roommate_posts r ON r.id = c.roommate_post_id
   JOIN users u ON u.id = CASE WHEN c.buyer_id = $1 THEN c.seller_id ELSE c.buyer_id END`;
 const participant = `(c.buyer_id = $1 OR c.seller_id = $1)`;
 
@@ -46,6 +49,7 @@ router.get('/conversations', async (req, res) => {
 
 // Start or reopen one conversation per buyer and listing. The seller is derived from the DB.
 router.post('/conversations', async (req, res) => {
+  if (req.body?.roommate_post_id != null) return startRoommateConversation(req, res);
   const listingId = validId(req.body?.listing_id);
   if (!listingId) return res.status(400).json({ error: 'Invalid listing ID.' });
   try {
@@ -71,6 +75,30 @@ router.post('/conversations', async (req, res) => {
     res.json({ id: result.rows[0].id });
   } catch (err) { fail(res, err); }
 });
+
+// Start or reopen one conversation per student and roommate ad. The poster is derived from the DB.
+async function startRoommateConversation(req, res) {
+  const postId = validId(req.body.roommate_post_id);
+  if (!postId) return res.status(400).json({ error: 'Invalid roommate post ID.' });
+  try {
+    const post = (await pool.query(
+      `SELECT r.user_id, r.status, u.verified FROM roommate_posts r
+       JOIN users u ON u.id = r.user_id WHERE r.id = $1`, [postId])).rows[0];
+    if (!post) return res.status(404).json({ error: 'Roommate post not found.' });
+    if (post.user_id === req.user.id) return res.status(400).json({ error: 'You cannot message yourself about your own post.' });
+    const block = await pool.query('SELECT uni_contact_blocked($1,$2) AS blocked', [req.user.id, post.user_id]);
+    if (block.rows[0].blocked) return res.status(403).json({ error: 'Contact with this student is unavailable.' });
+    const existing = await pool.query(
+      `SELECT id FROM conversations WHERE roommate_post_id = $1 AND buyer_id = $2 AND seller_id = $3`,
+      [postId, req.user.id, post.user_id]);
+    if (existing.rows.length) return res.json({ id: existing.rows[0].id });
+    if (post.status !== 'active' || !post.verified) return res.status(404).json({ error: 'This roommate post is no longer available.' });
+    const result = await pool.query(
+      `INSERT INTO conversations (roommate_post_id, buyer_id, seller_id) VALUES ($1, $2, $3) RETURNING id`,
+      [postId, req.user.id, post.user_id]);
+    res.json({ id: result.rows[0].id });
+  } catch (err) { fail(res, err); }
+}
 
 // Chat history. An unauthorized ID is treated as not found.
 router.get('/conversations/:id', async (req, res) => {

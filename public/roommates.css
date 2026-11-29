@@ -418,3 +418,9 @@ button:focus-visible {
   outline: 3px solid var(--orange);
   outline-offset: 2px;
 }
+/* "Message them" is a link styled as a button */
+a.small-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

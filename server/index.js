@@ -76,7 +76,21 @@ app.get('/api/health', async (req, res) => {
 // Start listening for visitors
 const port = process.env.PORT || 3000;
 const { startReservationExpiry } = require('./reservation-expiry');
+// Small, repeat-safe database updates that run every time the server starts,
+// so existing databases (laptops and Render) pick them up without manual SQL.
+const fs = require('fs');
+async function runStartupMigrations() {
+  for (const file of ['roommate-messaging.sql']) {
+    try {
+      await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', file), 'utf8'));
+    } catch (err) {
+      console.error(`Startup migration ${file} failed:`, err.message);
+    }
+  }
+}
+
 app.listen(port, () => {
+  runStartupMigrations();
   startReservationExpiry(pool);
   console.log(`UniMarket server running at http://localhost:${port}`);
 });

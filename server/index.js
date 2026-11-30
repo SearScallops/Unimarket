@@ -80,7 +80,7 @@ const { startReservationExpiry } = require('./reservation-expiry');
 // so existing databases (laptops and Render) pick them up without manual SQL.
 const fs = require('fs');
 async function runStartupMigrations() {
-  for (const file of ['roommate-messaging.sql']) {
+  for (const file of ['roommate-messaging.sql', 'sample-data-fixes.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', file), 'utf8'));
     } catch (err) {

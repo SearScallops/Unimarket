@@ -7,7 +7,7 @@ const comingSoon = document.getElementById('coming-soon');
 // ---------- 2. Helpers ----------
 
 // Show a message (like "Listing not found.") and keep the item hidden
-function showError(message) {
+function showError(message, retry = false) {
   statusEl.textContent = message;
   statusEl.classList.add('error');
   statusEl.hidden = false;
@@ -20,6 +20,13 @@ function showError(message) {
   back.className = 'status-back';
   statusEl.appendChild(document.createElement('br'));
   statusEl.appendChild(back);
+  if (retry) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'status-retry';
+    button.textContent = 'Retry loading listing';
+    button.addEventListener('click', () => location.reload());
+    statusEl.appendChild(button);
+  }
 }
 
 // 6000 cents -> "$60", 2550 -> "$25.50", 0 -> "Free"
@@ -70,9 +77,13 @@ async function showOwnerActions(listing) {
   menu.open = false;
   edit.hidden = true;
   try {
-    const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
-    if (!response.ok) return;
-    const {user} = await response.json();
+    let user;
+    if (window.UniMarketSession) ({ user } = await window.UniMarketSession.read());
+    else {
+      const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) return;
+      ({ user } = await response.json());
+    }
     if (!user?.id || String(user.id) !== String(listing.seller_id)) return;
     if (listing.status === 'active') {
       edit.href = '/post.html?edit=' + encodeURIComponent(listing.id) + '&from=item';
@@ -109,7 +120,8 @@ async function loadListing() {
 
     // A missing item comes back as an error status (like 404)
     if (!response.ok) {
-      showError('Listing not found.');
+      if (response.status === 404 || response.status === 400) showError('Listing not found.');
+      else showError('Unable to load this listing. Please try again.', true);
       return;
     }
 
@@ -174,8 +186,7 @@ async function loadListing() {
     offerLink.textContent = reserved ? 'View my transactions' : 'Make an offer / reserve';
   } catch (err) {
     // Network problem or the server is down
-    console.error(err);
-    showError('Listing not found.');
+    showError('Unable to load this listing. Please try again.', true);
   }
 }
 
@@ -192,6 +203,7 @@ messageBtn.addEventListener('click', () => {
 // ---------- 5. Seller ratings ----------
 let ratingSellerId = null;
 let pickedStars = 0;
+let ratingBusy = false;
 
 function starText(avg) {
   const full = Math.round(avg || 0);
@@ -249,7 +261,14 @@ document.querySelectorAll('#star-pick button').forEach((b) => {
 document.getElementById('rate-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = document.getElementById('rate-message');
-  if (!pickedStars) { msg.textContent = 'Tap 1 to 5 stars first.'; return; }
+  if (ratingBusy || e.currentTarget.hidden || !ratingSellerId) return;
+  if (!pickedStars) { msg.textContent = 'Choose 1 to 5 stars first.'; document.querySelector('#star-pick button')?.focus(); return; }
+  const form = e.currentTarget;
+  const controls = [...form.querySelectorAll('button, input')];
+  ratingBusy = true;
+  form.setAttribute('aria-busy', 'true');
+  controls.forEach(control => { control.disabled = true; });
+  msg.textContent = 'Saving rating…';
   try {
     const res = await fetch('/api/sellers/' + encodeURIComponent(ratingSellerId) + '/rating', {
       method: 'POST',
@@ -260,9 +279,13 @@ document.getElementById('rate-form').addEventListener('submit', async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not save your rating.');
     msg.textContent = 'Thanks! Your rating is saved.';
-    loadRating(ratingSellerId);
+    await loadRating(ratingSellerId);
   } catch (err) {
-    msg.textContent = err.message;
+    msg.textContent = err.message || 'Unable to save your rating. Please try again.';
+  } finally {
+    ratingBusy = false;
+    form.setAttribute('aria-busy', 'false');
+    controls.forEach(control => { control.disabled = false; });
   }
 });
 

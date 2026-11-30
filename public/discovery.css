@@ -21,4 +21,4 @@
 .discovery-page .discovery-section { margin: 0; }
 .discovery-page .discovery-links { margin: 0; }
 @media (max-width: 340px) { .discovery-list { grid-template-columns: 1fr; } }
-:root:not([data-text-size="default"]) .discovery-list { grid-template-columns: 1fr; }
+:root:is([data-text-size="large"], [data-text-size="extra"]) .discovery-list { grid-template-columns: 1fr; }

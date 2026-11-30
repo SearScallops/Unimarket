@@ -18,6 +18,9 @@ const housingFilter = document.getElementById('housingFilter');
 let category = 'all';
 let requestNumber = 0;
 let searchTimer;
+let listingRequest;
+const retryListings = document.getElementById('retryListings');
+const priceError = document.getElementById('price-error');
 
 const labels = {
   new: 'New',
@@ -107,44 +110,82 @@ function renderListings(listings) {
   window.UniMarketDiscovery?.initBrowse(saveControls);
 }
 
+// Match the API's decimal syntax and upper bound; blank and zero are valid.
+function validatePrices() {
+  const valid = field => !field.validity?.badInput && (field.value === '' ||
+    (/^\d+(?:\.\d{1,2})?$/.test(field.value) && Number(field.value) <= 10000));
+  let minInvalid = !valid(minPrice), maxInvalid = !valid(maxPrice);
+  let message = minInvalid || maxInvalid ? 'Enter a price from $0 to $10,000 with up to two decimal places.' : '';
+  if (!message && minPrice.value !== '' && maxPrice.value !== '' && Number(minPrice.value) > Number(maxPrice.value)) {
+    minInvalid = maxInvalid = true;
+    message = 'Minimum price cannot exceed maximum price.';
+  }
+  minPrice.setAttribute('aria-invalid', String(minInvalid));
+  maxPrice.setAttribute('aria-invalid', String(maxInvalid));
+  priceError.textContent = message;
+  priceError.hidden = !message;
+  return !message;
+}
+
+function invalidateSearch() {
+  requestNumber++;
+  listingRequest?.abort();
+  listingRequest = undefined;
+}
+
 async function loadListings() {
-  const currentRequest = ++requestNumber;
+  clearTimeout(searchTimer);
+  invalidateSearch();
+  const currentRequest = requestNumber;
+  retryListings.hidden = true;
+  errorMessage.hidden = true;
+  if (!validatePrices()) {
+    count.textContent = 'Check price filters';
+    results.replaceChildren();
+    results.setAttribute('aria-busy', 'false');
+    window.UniMarketDiscovery?.showPersonalRecommendations(false);
+    return;
+  }
   const params = new URLSearchParams({
     search: searchInput.value.trim(),
     category,
     sort: sortSelect.value
   });
-
   if (category === 'textbooks') {
     if (department.value) params.set('department', department.value);
     if (course.value) params.set('course', course.value);
     if (edition.value) params.set('edition', edition.value);
   }
-
   if (conditionFilter.value) params.set('condition', conditionFilter.value);
   if (housingFilter.value) params.set('housing', housingFilter.value);
   if (minPrice.value) params.set('minPrice', minPrice.value);
   if (maxPrice.value) params.set('maxPrice', maxPrice.value);
-
   window.UniMarketDiscovery?.showPersonalRecommendations(category === 'all' && sortSelect.value === 'recommended' &&
     !searchInput.value.trim() && !conditionFilter.value && !housingFilter.value && !minPrice.value && !maxPrice.value);
   count.textContent = 'Loading...';
-  errorMessage.hidden = true;
-
+  results.setAttribute('aria-busy', 'true');
+  results.replaceChildren();
+  const controller = new AbortController();
+  listingRequest = controller;
   try {
-    const response = await fetch(`/api/listings?${params}`);
+    const response = await fetch(`/api/listings?${params}`, { signal: controller.signal });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Could not load listings');
+    if (!response.ok || !Array.isArray(data)) throw new Error('Search unavailable');
     if (currentRequest !== requestNumber) return;
-
     count.textContent = `${data.length} ${data.length === 1 ? 'result' : 'results'}`;
     renderListings(data);
-  } catch (error) {
+  } catch (_) {
     if (currentRequest !== requestNumber) return;
-    count.textContent = '0 results';
+    count.textContent = 'Search unavailable';
     results.replaceChildren();
-    errorMessage.textContent = error.message || 'Unable to load listings.';
+    errorMessage.textContent = 'Unable to load listings. Please try again.';
     errorMessage.hidden = false;
+    retryListings.hidden = false;
+  } finally {
+    if (currentRequest === requestNumber) {
+      listingRequest = undefined;
+      results.setAttribute('aria-busy', 'false');
+    }
   }
 }
 
@@ -206,11 +247,15 @@ document.getElementById('clearFilters').addEventListener('click', () => {
 
 searchInput.addEventListener('input', () => {
   clearTimeout(searchTimer);
+  invalidateSearch();
+  results.setAttribute('aria-busy', 'true');
   searchTimer = setTimeout(loadListings, 250);
 });
 
 [department, course, edition, minPrice, maxPrice, sortSelect, conditionFilter, housingFilter]
   .forEach(control => control.addEventListener('change', loadListings));
+
+retryListings.addEventListener('click', () => { searchInput.focus(); loadListings(); });
 
 loadFilterOptions();
 loadListings();

@@ -1,0 +1,2 @@
+# Optional browser test tooling; not an application or production dependency.
+playwright==1.57.0

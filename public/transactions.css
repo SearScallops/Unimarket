@@ -43,3 +43,10 @@
 .tx-quick-times label { display:grid; gap:4px; min-width:0; }
 .tx-quick-times input { width:100%; box-sizing:border-box; }
 .tx-availability-hint { color:var(--muted); font-size:.875rem; }
+
+/* Native date/time controls have browser-specific intrinsic widths. */
+.tx-card form, #tx-controls, .tx-main > *, .tx-availability-day { min-width: 0; }
+.tx-card :is(input:not([type="checkbox"]):not([type="radio"]), select) { max-width: 100%; }
+.tx-day-check { min-height: 44px; }
+.tx-day-check input[type="checkbox"] { flex: none; }
+#tx-availability summary { min-height: 44px; }

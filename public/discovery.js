@@ -2,6 +2,7 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const endpoint = '/api/discovery';
+  async function knownGuest() { return (await window.UniMarketSession?.read())?.guest === true; }
   async function request(path, method = 'GET', body) {
     const options = { method, credentials: 'same-origin', cache: 'no-store' };
     if (body !== undefined) { options.headers = { 'Content-Type': 'application/json' }; options.body = JSON.stringify(body); }
@@ -10,6 +11,7 @@
     if (!response.ok) {
       const error = new Error(data.error || 'Unable to complete this request.');
       error.status = response.status;
+      if (response.status === 401) window.UniMarketSession?.noteGuest();
       throw error;
     }
     return data;
@@ -77,7 +79,7 @@
     async function refresh() {
       if (busy) return;
       busy = true; disable(true);
-      try { setSaved((await request('/saved/' + id)).saved); }
+      try { setSaved(await knownGuest() ? false : (await request('/saved/' + id)).saved); }
       catch (error) { setSaved(false); if (error.status !== 401) status.textContent = error.message; }
       finally { busy = false; disable(false); }
     }
@@ -85,6 +87,7 @@
       if (busy) return;
       busy = true; disable(true);
       try {
+        if (await knownGuest()) { setSaved(false); showLogin(status); return; }
         const data = await request('/saved/' + id, saved ? 'DELETE' : 'PUT');
         setSaved(data.saved);
         status.textContent = saved ? 'Saved: ' + listing.title : 'Removed from saved items: ' + listing.title;
@@ -98,14 +101,16 @@
   async function initItem(listing) {
     const control = saveControl(listing, [byId('save-btn')], byId('discovery-item-status'));
     await control.refresh();
-    request('/recent/' + encodeURIComponent(listing.id), 'PUT').catch(() => {});
+    if (!(await knownGuest())) request('/recent/' + encodeURIComponent(listing.id), 'PUT').catch(() => {});
     window.addEventListener('pageshow', event => { if (event.persisted) control.refresh(); });
   }
   let browseControls = [];
   async function refreshBrowse(controls = browseControls) {
     for (const {control} of controls) if (!control.busy) control.disable(true);
     try {
-      const { listings } = await request('/saved');
+      const guest = await knownGuest();
+      if (controls !== browseControls) return;
+      const { listings } = guest ? { listings: [] } : await request('/saved');
       const savedIds = new Set(listings.map(item => String(item.id)));
       if (controls !== browseControls) return;
       for (const {listing, control} of controls) if (!control.busy) control.setSaved(savedIds.has(String(listing.id)));
@@ -197,6 +202,7 @@
     byId('personal-list').replaceChildren();
     if (!visible) return;
     try {
+      if (await knownGuest() || current !== personalRequest) return;
       const data = await request('/recommendations');
       if (current !== personalRequest) return;
       byId('personal-status').textContent = data.enabled

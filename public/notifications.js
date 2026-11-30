@@ -35,15 +35,15 @@
     const data=await r.json(); if(!r.ok)throw Object.assign(new Error(data.error||'Notification request failed.'),{status:r.status}); return data;
   }
   const links = [...document.querySelectorAll('[data-notice-link]')];
-  let polling=false;
+  let polling=false, guest=false;
   async function count() {
-    if(!links.length||polling||document.hidden)return;
+    if(!links.length||polling||guest||document.hidden)return;
     polling=true;
-    try { const {unread}=await api('/count'); for(const link of links){link.hidden=false;const badge=link.querySelector('span'); badge.hidden=unread===0;badge.textContent=unread>99?'99+':String(unread);link.setAttribute('aria-label',`Notifications, ${unread} unread`);} }
-    catch(e){ if(e.status===401)for(const link of links)link.hidden=true; }
+    try { if ((await window.UniMarketSession?.read())?.guest) { guest=true; for(const link of links)link.hidden=true; return; } const {unread}=await api('/count'); for(const link of links){link.hidden=false;const badge=link.querySelector('span'); badge.hidden=unread===0;badge.textContent=unread>99?'99+':String(unread);link.setAttribute('aria-label',`Notifications, ${unread} unread`);} }
+    catch(e){ if(e.status===401){guest=true;window.UniMarketSession?.noteGuest();for(const link of links)link.hidden=true;} }
     finally{polling=false;}
   }
-  if(links.length){count();setInterval(count,15000);document.addEventListener('visibilitychange',count);window.addEventListener('pageshow',()=>{for(const link of links)link.hidden=true;count();});}
+  if(links.length){count();setInterval(count,15000);document.addEventListener('visibilitychange',count);window.addEventListener('pageshow',event=>{if(event.persisted){guest=false;for(const link of links)link.hidden=true;count();}});}
   function destination(n){
     const id=encodeURIComponent(n.target_id);
     if(n.kind==='messages')return '/messages.html?id='+id;

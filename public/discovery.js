@@ -27,22 +27,23 @@
       const card = el('article', undefined, 'discovery-card');
       const available = ['active','reserved'].includes(item.status);
       const itemUrl = '/item.html?id=' + encodeURIComponent(item.id);
+      const photo = el(available ? 'a' : 'div', undefined, 'discovery-photo');
+      if (available) {
+        photo.href = itemUrl;
+        photo.setAttribute('aria-label', 'View listing: ' + item.title);
+      }
+      const showPlaceholder = () => photo.replaceChildren(el('span', 'No photo', 'listing-photo-placeholder'));
       if (item.photo_url) {
         const img = el('img'); img.alt = ''; img.loading = 'lazy';
+        img.addEventListener('error', showPlaceholder, { once: true });
         img.src = item.photo_url;
-        const photo = el(available ? 'a' : 'div', undefined, 'discovery-photo');
-        if (available) {
-          photo.href = itemUrl;
-          photo.setAttribute('aria-label', 'View listing: ' + item.title);
-        }
-        img.addEventListener('error', () => photo.remove());
         photo.append(img);
-        card.append(photo);
-      }
+      } else showPlaceholder();
+      card.append(photo);
       const title = el(available ? 'a' : 'span', item.title);
       if (available) title.href = itemUrl;
       card.append(title, el('strong', price(item.price_cents)),
-        el('p', item.status === 'reserved' ? 'Reserved' : available ? String(item.condition || '').replaceAll('_', ' ') : 'Sold / unavailable'));
+        el('p', item.status === 'reserved' ? 'Reserved' : available ? ({new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair'})[item.condition] || String(item.condition || '').replaceAll('_', ' ') : 'Sold / unavailable'));
       if (onRemove) {
         const button = el('button', 'Remove saved item', 'discovery-button');
         button.type = 'button'; button.setAttribute('aria-label', 'Remove ' + item.title + ' from saved items');
@@ -58,7 +59,7 @@
   }
   function showLogin(status) {
     const link = el('a', 'Log in to UniMarket', 'discovery-link'); link.href = '/login.html';
-    status.replaceChildren(document.createTextNode('Sign in to use this feature. '), link);
+    status.replaceChildren(document.createTextNode('Log in to use this feature. '), link);
   }
   function saveControl(listing, buttons, status) {
     const id = encodeURIComponent(listing.id);
@@ -95,7 +96,7 @@
     return { setSaved, disable, refresh, get busy() { return busy; } };
   }
   async function initItem(listing) {
-    const control = saveControl(listing, [byId('save-btn'), byId('bookmark-btn')], byId('discovery-item-status'));
+    const control = saveControl(listing, [byId('save-btn')], byId('discovery-item-status'));
     await control.refresh();
     request('/recent/' + encodeURIComponent(listing.id), 'PUT').catch(() => {});
     window.addEventListener('pageshow', event => { if (event.persisted) control.refresh(); });
@@ -242,6 +243,32 @@
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   }
   window.UniMarketDiscovery = { initBrowse, showPersonalRecommendations, initItem(listing) { initItem(listing); showSimilar(listing); initShare(listing); } };
+  // Saved items can be opened from Browse, Profile or Settings. Keep direct entry safe.
+  function initSavedNavigation() {
+    const back = byId('saved-back');
+    if (!back) return;
+    const entryPages = new Set(['/', '/index.html', '/browse.html', '/academic.html',
+      '/item.html', '/login.html', '/messages.html', '/my-listings.html', '/notifications.html',
+      '/post.html', '/profile.html', '/roommates.html', '/safety.html', '/settings.html',
+      '/transactions.html', '/help.html', '/moderation.html', '/moderation-reports.html',
+      '/moderation-disputes.html', '/account-moderation.html', '/support-admin.html']);
+    let previous;
+    try {
+      const candidate = new URL(document.referrer);
+      if (candidate.origin === location.origin && entryPages.has(candidate.pathname)) previous = candidate;
+    } catch (_) { /* Direct entry: keep the Browse fallback. */ }
+    if (!previous) return;
+    back.href = previous.pathname + previous.search + previous.hash;
+    back.setAttribute('aria-label', 'Back to previous page');
+    back.title = 'Back to previous page';
+    back.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+          event.shiftKey || event.altKey || history.length <= 1) return;
+      event.preventDefault();
+      history.back();
+    });
+  }
+  initSavedNavigation();
   if (byId('library-status')) initLibrary();
   initPricing();
   initPersonalisation();

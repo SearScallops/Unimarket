@@ -1,6 +1,32 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  // Use the real same-origin entry page, not an arbitrary history entry or URL parameter.
+  const back = $('notice-back');
+  if (back) {
+    const entryPages = new Set(['/', '/index.html', '/browse.html', '/academic.html',
+      '/item.html', '/login.html', '/messages.html', '/my-listings.html', '/post.html',
+      '/profile.html', '/roommates.html', '/safety.html', '/saved.html', '/settings.html',
+      '/transactions.html', '/help.html', '/moderation.html', '/moderation-reports.html',
+      '/moderation-disputes.html', '/account-moderation.html', '/support-admin.html']);
+    let previous;
+    try {
+      const candidate = new URL(document.referrer);
+      if (candidate.origin === location.origin && entryPages.has(candidate.pathname)) previous = candidate;
+    } catch (_) { /* Direct entry: keep the Browse fallback. */ }
+    if (previous) {
+      back.href = previous.pathname + previous.search + previous.hash;
+      back.setAttribute('aria-label', 'Back to previous page');
+      back.title = 'Back to previous page';
+      // Preserve the originating page's scroll position and form state when possible.
+      back.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+            event.shiftKey || event.altKey || history.length <= 1) return;
+        event.preventDefault();
+        history.back();
+      });
+    }
+  }
   const kinds = {messages:'Message', transactions:'Transaction', price_drops:'Price drop', saved_searches:'Saved search'};
   const elem = (tag,text,cls) => { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; if(cls)n.className=cls; return n; };
   const options = (method,body) => ({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

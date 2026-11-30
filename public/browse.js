@@ -45,7 +45,6 @@ function formatPrice(cents) {
   return '$' + (Number.isInteger(dollars) ? dollars : dollars.toFixed(2));
 }
 
-const photoIcon = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5A6478" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg>';
 
 function renderListings(listings) {
   results.replaceChildren();
@@ -66,16 +65,16 @@ function renderListings(listings) {
     photo.href = itemUrl;
     photo.setAttribute('aria-label', 'View listing: ' + item.title);
     const sources = window.UniMarketPhotoGallery.photoSources(item.photo_urls, item.photo_url);
+    const showPlaceholder = () => photo.replaceChildren(createElement('span', 'listing-photo-placeholder', 'No photo'));
     if (sources.length) {
       const img = createElement('img');
       img.src = sources[0].url;
       img.alt = '';
       img.loading = 'lazy';
-      img.addEventListener('error', () => { img.src = '/placeholder.svg'; }, { once: true });
+      img.addEventListener('error', showPlaceholder, { once: true });
       photo.appendChild(img);
     } else {
-      photo.innerHTML = photoIcon; // fixed icon, no user text
-      photo.appendChild(createElement('span', null, 'Photo'));
+      showPlaceholder();
     }
 
     // Price, title, and one small details line

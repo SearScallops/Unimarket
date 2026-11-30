@@ -79,12 +79,15 @@ async function loadMyListings() {
         photo.href = itemUrl;
         photo.setAttribute('aria-label', 'View listing: ' + item.title);
       }
+      const showPlaceholder = () => photo.replaceChildren(el('span', 'listing-photo-placeholder', 'No photo'));
       if (item.photo_url) {
         const img = document.createElement('img');
-        img.src = item.photo_url;
         img.alt = '';
+        img.loading = 'lazy';
+        img.addEventListener('error', showPlaceholder, { once: true });
+        img.src = item.photo_url;
         photo.append(img);
-      }
+      } else showPlaceholder();
 
       const text = el('div', 'row-text');
       const title = el(sold ? 'span' : 'a', 'row-title', item.title);

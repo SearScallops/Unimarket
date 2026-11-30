@@ -49,7 +49,7 @@ test('browse placeholder remains a link when there are no photos', () => {
   const f = fixture('browse.js');
   f.context.renderListings([{...listing,photo_url:null,photo_urls:[]}]);
   const [photo,body] = f.get('listingResults').children[0].children[0].children;
-  links(photo,body); assert.equal(photo.children[0].textContent,'Photo');
+  links(photo,body); assert.equal(photo.children[0].textContent,'No photo');
 });
 test('discovery thumbnails link to available listings but sold items remain non-interactive', () => {
   const f = fixture('discovery.js'); const container = node('section');
@@ -78,4 +78,40 @@ test('profile cards keep the existing shared link around both photograph and tit
   assert.equal(card.tag,'a'); assert.equal(card.href,'/item.html?id=7');
   assert.equal(card.children[0].children[0].src,cover);
   assert.equal(card.children[1].children[1].textContent,'Desk');
+});
+
+test('discovery keeps equal photo slots for missing or broken images and normalises condition labels', () => {
+  const f = fixture('discovery.js'); const container = node('section');
+  f.context.window.renderCards(container,[{...listing, photo_url:null, condition:'like_new'}, listing, {...listing, photo_url:null,status:'sold'}]);
+  const [missing, broken, sold] = container.children.map(card=>card.children[0]);
+  assert.equal(missing.tag,'a'); assert.equal(missing.children[0].textContent,'No photo');
+  assert.equal(container.children[0].children[3].textContent,'Like new');
+  broken.children[0].events.error(); assert.equal(broken.children[0].textContent,'No photo');
+  assert.equal(broken.href,missing.href); assert.equal(sold.tag,'div'); assert.equal(sold.children[0].textContent,'No photo');
+});
+test('academic and Browse preserve linked placeholders when photographs fail or are absent', () => {
+  const a = fixture('academic.js'), container = node('section');
+  a.context.window.renderListings(container,[{...listing,photo_url:null}, listing],'Empty');
+  const [missing, broken] = container.children.map(card=>card.children[0]);
+  assert.equal(missing.children[0].textContent,'No photo');
+  broken.children[0].onerror(); assert.equal(broken.children[0].textContent,'No photo');
+  assert.equal(broken.href,missing.href);
+  const b=fixture('browse.js'); b.context.renderListings([listing]);
+  const photo=b.get('listingResults').children[0].children[0].children[0];
+  photo.children[0].events.error(); assert.equal(photo.children[0].textContent,'No photo');
+  assert.equal(photo.href,'/item.html?id=7');
+});
+test('seller thumbnails retain their links and fallback for missing and broken images', async () => {
+  const f=fixture('my-listings.js',{listings:[{...listing,photo_url:null},listing,{...listing,photo_url:null,status:'sold'}]});
+  await f.context.loadMyListings();
+  const [missing,broken,sold]=f.get('listings').children.map(row=>row.children[0]);
+  assert.equal(missing.children[0].textContent,'No photo');
+  broken.children[0].events.error(); assert.equal(broken.children[0].textContent,'No photo');
+  assert.equal(broken.href,missing.href); assert.equal(sold.tag,'div');
+});
+test('listing layout preserves shared sizing, centred editor headers and card separation', () => {
+  assert.match(source('discovery.css'),/\.discovery-photo\s*\{[^}]*aspect-ratio: 4 \/ 3/);
+  assert.match(source('post.css'),/\.bar\s*\{[^}]*grid-template-columns: minmax\(44px, 1fr\) minmax\(0, 2fr\) minmax\(44px, 1fr\)/);
+  assert.match(source('post.css'),/\.bar h1\s*\{[^}]*text-align: center/);
+  assert.match(source('seller-tools.css'),/#listings\s*\{[^}]*gap: 12px/);
 });

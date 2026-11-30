@@ -63,6 +63,11 @@ storage design. The proxy also needs its own resource and timeout limits.
 
 ## Validation
 
+Follow the [deployment and rollback runbook](deployment-runbook.md) for explicit
+production preflight, consistent backups, staging, HTTPS readiness and rollback.
+The production health endpoint returns status and database connectivity only;
+the development and CI response retains its student count.
+
 - Development: run the existing test suite and HTTP smoke tests unchanged.
 - Production: confirm invalid configuration stops startup before database
   migrations/listening, with only the setting name in the error.

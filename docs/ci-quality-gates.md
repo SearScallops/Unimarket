@@ -1,6 +1,6 @@
 # Continuous integration quality gates
 
-The `UniMarket CI` workflow defines three independent jobs. All run on pushes,
+The `UniMarket CI` workflow defines four independent jobs. All run on pushes,
 all pull requests targeting `main`, and manual runs (once the workflow is on
 the default branch). No job deploys the application or merges code.
 
@@ -9,6 +9,7 @@ the default branch). No job deploys the application or merges code.
 | Node.js regression | `node-regression` | Whitespace, locked installation, syntax or regression test failure |
 | PostgreSQL integration | `postgres-integration` | Provisioning, schema, SQL, API, fixture cleanup or shutdown failure |
 | Dependency security | `dependency-security` | Moderate or higher npm vulnerability, registry/audit error or timeout |
+| Browser regression | `browser-regression` | Python/browser installation, layout or synthetic interaction failure |
 
 ## Dependency security
 
@@ -35,7 +36,7 @@ should review the existing rules for `main` in GitHub Settings > Rules > Ruleset
 plan and permissions, configure a rule targeting `main`:
 
 - Require a pull request before merging, with at least one independent approval.
-- Require all three status checks listed above; select the GitHub Actions source
+- Require all four status checks listed above; select the GitHub Actions source
   where available. Use the exact contexts shown by GitHub after the first run.
 - Require branches to be up to date before merging; dismiss stale approvals on
   new changes and restrict bypasses as appropriate for the team.
@@ -53,8 +54,8 @@ carefully as application code, since branch code can change its own checks.
 
 ## Hosted acceptance (pending authorisation)
 
-1. Push the reviewed Package Q commit to `feature/post-merge-stabilisation` only.
-2. In GitHub Actions, open its `UniMarket CI` run and confirm all three jobs
+1. Push the reviewed Package S commit to `feature/post-merge-stabilisation` only.
+2. In GitHub Actions, open its `UniMarket CI` run and confirm all four jobs
    finish successfully for that commit. Record the run URL and commit SHA.
 3. Inspect the audit output, SQL rollback and live fixture cleanup evidence.
 4. Confirm the repository owner has configured the exact required contexts

@@ -84,3 +84,6 @@ its isolated image directory. Reconcile deletion requests with restored data.
 Establish encrypted off-site retention, access controls, deletion procedures,
 backup schedule, recovery time and recovery point objectives, and regular drills.
 This local script does not establish any of those production guarantees.
+
+For the production release backup, staging restore and rollback sequence, see
+[deployment and rollback runbook](deployment-runbook.md).

@@ -86,16 +86,8 @@ app.get('/vendor/quagga.min.js', (req, res) => {
   ));
 });
 
-// Test page: checks the database and counts students
-app.get('/api/health', async (req, res) => {
-  try {
-    const result = await pool.query('SELECT COUNT(*) AS students FROM users');
-    res.json({ status: 'ok', database: 'connected', students: Number(result.rows[0].students) });
-  } catch (err) {
-    console.error('Database health check failed:', err.code || err.name);
-    res.status(503).json({ status: 'error', database: 'not connected' });
-  }
-});
+// Preserve the development/CI count; production exposes only readiness.
+app.get('/api/health', require('./health').healthHandler(pool, config));
 
 // Unknown API routes and parser/handler failures have consistent, safe responses.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));

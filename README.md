@@ -150,7 +150,7 @@ npm test
 npm run audit:security
 ```
 
-GitHub Actions runs three independent checks: Node.js regression, PostgreSQL integration and Dependency security. The database job installs a fresh schema without sample data, runs the rollback-only SQL suite and executes all seven live API scripts against a supervised server. It uses a disposable PostgreSQL 17 service, console email and temporary upload storage; no personal credentials are required.
+GitHub Actions runs four independent checks: Node.js regression, PostgreSQL integration, Dependency security and Browser regression. The browser job runs the complete isolated layout and synthetic interaction suite; it does not start the application or use a database. The database job installs a fresh schema without sample data, runs the rollback-only SQL suite and executes all seven live API scripts against a supervised server. It uses a disposable PostgreSQL 17 service, console email and temporary upload storage; no personal credentials are required.
 
 See [continuous integration](docs/continuous-integration.md) for isolation, local testing, failure diagnosis and hosted acceptance, and [quality gates](docs/ci-quality-gates.md) for repository-owner configuration. The workflow does not deploy, merge or enforce branch protection by itself.
 
@@ -171,7 +171,8 @@ See [continuous integration](docs/continuous-integration.md) for isolation, loca
 
 - UniMarket runs locally and is not hosted yet, so the "Get the app" QR code is a placeholder.
 - Live barcode scanning needs HTTPS or localhost. Browser acceptance of ISBN scanning, photograph scanning and PWA offline behaviour remains outstanding.
-- Production HTTPS, real email delivery, persistent upload storage, PostgreSQL TLS and encrypted off-site backups still require validation. See [production configuration](docs/production-configuration.md).
+- Production HTTPS, real email delivery, persistent upload storage, PostgreSQL TLS and encrypted off-site backups still require validation. See [production configuration](docs/production-configuration.md) and the [deployment and rollback runbook](docs/deployment-runbook.md).
+- The hosted browser regression gate requires its first successful Package S CI run. See [browser testing](docs/browser-testing.md).
 
 ## Team
 

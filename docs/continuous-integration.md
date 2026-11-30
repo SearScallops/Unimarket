@@ -117,7 +117,7 @@ and keep unrelated clients away from fixture records. See
 [security regression](security-regression.md) for the complete local commands.
 Use a new dedicated QA database (not an existing populated database) for fresh
 setup and SQL-only checks, following [integration](integration.md). Never run
-`db/setup.sql` over an existing database. Browser checks are separate from CI.
+`db/setup.sql` over an existing database. The Package S browser job runs independently of the database job; see [browser testing](browser-testing.md).
 
 ## Diagnosing failures
 
@@ -131,6 +131,7 @@ setup and SQL-only checks, following [integration](integration.md). Never run
 | Startup or API test | Inspect startup/migration output, IPC readiness, health and the named integration script. Do not bypass ownership, database or fixture guards. |
 | Cleanup or shutdown | Treat residual accounts/files, forced termination and non-zero exit as failures, not successful tests. |
 | Dependency audit | Review advisories or registry errors, make reviewed updates if necessary, and repeat the audit. |
+| Browser regression | Inspect dependency or Chromium installation errors and named layout/fixture failures. Do not substitute static-only results for the complete job. |
 
 Keep logs free of real account data, credentials, session tokens, verification
 codes and private upload files. Do not add production secrets or attach personal
@@ -147,12 +148,14 @@ connected health response with two existing students; graceful restart output
 was not supplied. Package P reported all 32 live checks and backup/recovery
 passing. These are local results, not GitHub Actions results.
 
-After reviewing Package Q, commit and push only to the agreed stabilisation
-branch. Verify all three jobs for that exact commit in GitHub Actions; record
-its full SHA, run URL, status and relevant SQL/API/audit evidence. If any job
+For Package S, validate locally before committing and push only to the agreed
+stabilisation branch after approval. Verify all four jobs for that exact commit
+in GitHub Actions; record its full SHA, run URL, status and SQL/API/audit/browser
+evidence. If any job
 fails, correct it on that branch and rerun before declaring hosted acceptance.
-The first hosted run and enforcement of branch protection are pending as of this
-record. Configure required checks only with repository-owner approval, following
+The developer reported all three original hosted jobs passing at Package R.
+The fourth browser job requires its first successful hosted run; branch
+protection enforcement remains separately subject to owner confirmation. Configure required checks only with repository-owner approval, following
 [quality gates](ci-quality-gates.md). Do not merge or open a pull request merely
 to test CI without team approval.
 

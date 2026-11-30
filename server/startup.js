@@ -91,4 +91,4 @@ async function startServer({ app, pool, port, host, startReservationExpiry, log 
   return server;
 }
 
-module.exports = { runStartupMigrations, startServer };
+module.exports = { runStartupMigrations, startServer, startupMigrations: Object.freeze(startupMigrations) };

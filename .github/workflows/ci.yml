@@ -139,3 +139,29 @@ jobs:
 
       - name: Audit locked dependencies (moderate or higher)
         run: npm run audit:security
+
+  browser-regression:
+    name: Browser regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install isolated browser test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -m venv .venv-browser
+          .venv-browser/bin/python --version
+          .venv-browser/bin/python -m pip install --only-binary=:all: -r scripts/browser-requirements.txt
+          .venv-browser/bin/python -m pip check
+          .venv-browser/bin/python -m playwright install --with-deps chromium
+
+      - name: Run layout and synthetic interaction regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          .venv-browser/bin/python scripts/browser-smoke.py

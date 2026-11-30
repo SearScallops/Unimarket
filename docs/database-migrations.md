@@ -23,6 +23,9 @@ registered migrations. Back up the database before deploying schema updates.
 The pool allows ten connections per process and waits up to five seconds for
 connection acquisition. Idle connections time out after 30 seconds. A database
 health check failure returns HTTP 503 without exposing raw database details.
+For production release checks and compatible rollback, see the
+[deployment runbook](deployment-runbook.md). The read-only preflight never
+applies migrations or changes ledger rows.
 
 For local verification, start the server and run `node scripts/migration-check.js`
 against the isolated `unimarket_stabilisation` database. The check confirms a

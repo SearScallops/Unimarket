@@ -44,7 +44,10 @@ body {
   flex-direction: column;
   gap: 14px;
 }
-.top-row { display: flex; align-items: center; justify-content: space-between; }
+.top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; row-gap: 8px; }
+/* Keep the logo on one line (TKT-025): the badges wrap below it on narrow phones instead. */
+.top-row .brand { white-space: nowrap; flex-shrink: 0; }
+.top-row .roommates-link, .top-row .verified { white-space: nowrap; }
 .brand {
   font-family: Archivo, sans-serif;
   font-weight: 800;

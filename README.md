@@ -14,7 +14,7 @@ UniMarket is a Progressive Web App (PWA): it runs in any browser and can be adde
 | Post an item | Sell form with photo uploads and textbook details (department, course, edition, author, ISBN) |
 | ISBN lookup | Type or scan a textbook barcode to fill in the book details automatically (Open Library) |
 | My Listings | Edit active listings and photographs, mark items sold, relist them, or remove them |
-| Seller ratings | Rate a seller 1 to 5 stars with a comment; one rating per seller, and you can't rate yourself |
+| Reputation | Completed buyers can rate sellers (one editable rating per buyer–seller pair); sellers can rate buyers per completed deal; separate review histories |
 | Messaging | Private chat between a buyer and seller about a listing, with an inbox and unread counts |
 | Profiles | Your own profile (edit, log out) and other students' profiles with their listings and ratings |
 | Roommate finder | Post a roommate ad with budget, move-in date, lease length and on/off campus; filter by location and budget; privately message a verified poster |
@@ -23,7 +23,7 @@ UniMarket is a Progressive Web App (PWA): it runs in any browser and can be adde
 | Saved items and alerts | Wishlist, recently viewed, saved searches, price alerts and notifications |
 | Recommendations | Personalised suggestions (off unless the student turns them on) and textbook requests by class |
 | Seller tools | Listing drafts, price guidance, duplicate listing and a listing overview |
-| Community safety | Report and block users, disputes, a help center and support tickets |
+| Community safety | Report and block users, disputes, a help centre and support tickets |
 | Moderation | Moderators can review reports and suspend accounts |
 | Settings | Accessibility and appearance options, notification and privacy preferences |
 | Login protection | Ten codes per rolling hour, a 60-second resend interval, five incorrect attempts per code and ten across codes; network and process limits also apply |
@@ -33,7 +33,7 @@ UniMarket is a Progressive Web App (PWA): it runs in any browser and can be adde
 - **Front end:** HTML, CSS and JavaScript (no framework)
 - **Back end:** Node.js with Express
 - **Database:** PostgreSQL (plain SQL, our own schema)
-- **Other libraries:** `pg`, `cookie-parser`, `dotenv`, `multer` (photo uploads), `@ericblade/quagga2` (barcode scanning), `nodemailer` (email codes)
+- **Other libraries:** `pg`, `cookie-parser`, `dotenv`, `multer` (photo uploads), `@ericblade/quagga2` (barcode scanning), `nodemailer` (email codes), `sharp` (image normalisation)
 
 ## Setup
 
@@ -165,14 +165,23 @@ See [continuous integration](docs/continuous-integration.md) for isolation, loca
 - Photo uploads accept bounded JPG, PNG and WebP inputs (5 MiB each, three per listing), decode and re-encode them as WebP and remove metadata.
 - Login codes are account-bound and keyed-hashed, with the throttling rules described above.
 - Suspended accounts are logged out and blocked.
-- 314 automated tests passed in the local Package Q4–Q5 validation; hosted CI execution is tracked separately.
+- At the accepted Package S checkpoint, 387 Node.js tests, 134 syntax checks and 1,063 browser checks passed locally; all four hosted CI jobs were reported passing. See [release notes](docs/release-notes.md) for the evidence and scope.
 
 ## Known limitations
 
 - UniMarket runs locally and is not hosted yet, so the "Get the app" QR code is a placeholder.
 - Live barcode scanning needs HTTPS or localhost. Browser acceptance of ISBN scanning, photograph scanning and PWA offline behaviour remains outstanding.
 - Production HTTPS, real email delivery, persistent upload storage, PostgreSQL TLS and encrypted off-site backups still require validation. See [production configuration](docs/production-configuration.md) and the [deployment and rollback runbook](docs/deployment-runbook.md).
-- The hosted browser regression gate requires its first successful Package S CI run. See [browser testing](docs/browser-testing.md).
+- Automated browser tests use synthetic fixtures, not comprehensive authenticated end-to-end coverage; physical-device testing and formal accessibility certification are outstanding.
+
+## Release and handover
+
+- [Release notes and acceptance evidence](docs/release-notes.md)
+- [Technical and maintenance handover](docs/maintenance-handover.md)
+- [Deployment and rollback runbook](docs/deployment-runbook.md)
+- [Browser testing](docs/browser-testing.md) and [CI quality gates](docs/ci-quality-gates.md)
+
+Use the agreed release revision and revalidate before requesting review. Historical package notes are not instructions to replay migrations on a populated database.
 
 ## Team
 

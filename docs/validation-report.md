@@ -1,6 +1,6 @@
 # Validation summary — 26 November 2026
 
-This is a historical record. See [continuous integration](continuous-integration.md) for the later Package Q acceptance status and current CI procedures.
+This is a historical record. See [release notes](release-notes.md) for the later Package S acceptance evidence and [continuous integration](continuous-integration.md) for current CI procedures. The submission commands below describe the historical branch, not the current release branch.
 
 Scope: Packages A–M, including the interface refinements and review history. Package N is documentation only. This is a capstone validation record, not a production security certification.
 

@@ -52,9 +52,13 @@ A workflow file alone does not enforce merge restrictions; administrator
 configuration is a separate step. Review changes to the workflow itself as
 carefully as application code, since branch code can change its own checks.
 
-## Hosted acceptance (pending authorisation)
+## Hosted acceptance and subsequent releases
 
-1. Push the reviewed Package S commit to `feature/post-merge-stabilisation` only.
+Package S checkpoint `5822b69` has developer-reported success for all four
+hosted jobs. The run URL and raw logs were not supplied. For each subsequent
+release candidate:
+
+1. Push the reviewed commit to the agreed development branch only.
 2. In GitHub Actions, open its `UniMarket CI` run and confirm all four jobs
    finish successfully for that commit. Record the run URL and commit SHA.
 3. Inspect the audit output, SQL rollback and live fixture cleanup evidence.

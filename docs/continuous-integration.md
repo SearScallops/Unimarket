@@ -1,14 +1,14 @@
 # Continuous integration (Package Q)
 
 The `UniMarket CI` workflow at `.github/workflows/ci.yml` provides repeatable
-regression, integration and dependency checks. It does not deploy UniMarket,
+regression, integration, dependency and browser checks (extended in Package S). It does not deploy UniMarket,
 create pull requests, merge code or change repository settings.
 
 ## Workflow architecture
 
 Pushes to any branch, pull requests targeting `main` and manual dispatches
 (when the workflow is on the default branch) trigger the workflow. Each job
-uses a separate GitHub-hosted Ubuntu 24.04 runner with Node.js 26.x. The package
+uses a separate GitHub-hosted Ubuntu 24.04 runner. The first three use Node.js 26.x; the browser job uses Python 3.12. The package
 metadata also permits Node 22 and 24; those release lines are not covered by a
 CI matrix. Checkout and Node setup are pinned to action commit SHAs, checkout
 credentials are not persisted, and workflow permissions are read-only for
@@ -19,6 +19,7 @@ repository contents. Superseded runs for the same event and ref are cancelled.
 | Node.js regression | Changed-line whitespace check, `npm ci`, syntax checks, `npm test` | 15 minutes |
 | PostgreSQL integration | Disposable PostgreSQL 17 service, fresh setup, rollback-only SQL tests, `npm ci`, supervised live API checks | 20 minutes |
 | Dependency security | `npm run audit:security` against the full locked dependency tree | 10 minutes |
+| Browser regression | Pinned Python packages, Chromium installation, layout and synthetic interactions | 15 minutes |
 
 The whitespace check compares the pushed range or the pull request base with
 the checked-out commit. A manual run or a new-branch push with no previous SHA
@@ -154,7 +155,9 @@ in GitHub Actions; record its full SHA, run URL, status and SQL/API/audit/browse
 evidence. If any job
 fails, correct it on that branch and rerun before declaring hosted acceptance.
 The developer reported all three original hosted jobs passing at Package R.
-The fourth browser job requires its first successful hosted run; branch
+At Package S checkpoint `5822b69`, the developer reported all four hosted
+jobs passing, including the first browser gate. The run URL and individual job
+logs were not supplied; see [release notes](release-notes.md). Branch
 protection enforcement remains separately subject to owner confirmation. Configure required checks only with repository-owner approval, following
 [quality gates](ci-quality-gates.md). Do not merge or open a pull request merely
 to test CI without team approval.

@@ -39,7 +39,8 @@ pip version and OS package repository remain runner-managed; this is version
 pinning, not a bit-for-bit reproducible build. The job runs both layout and
 fixture flows without a database service, Node server, production secrets or
 browser caches. Failed checks appear in CI logs; report files are ignored and
-remain on the runner, not retained as hosted artifacts. The initial hosted run
-must pass before treating this gate as accepted.
+remain on the runner, not retained as hosted artifacts. The developer reported the initial hosted browser job passing at Package S
+checkpoint `5822b69`. Re-run the complete gate for subsequent release
+commits; see [release notes](release-notes.md) for the evidence scope.
 
 Full authenticated end-to-end tests, live API integration through the browser, mobile keyboard behaviour and physical-device acceptance are outside this initial foundation. The existing database isolation rules must be retained when live browser integration is added.

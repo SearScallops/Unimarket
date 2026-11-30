@@ -32,7 +32,7 @@ VALUES
   ((SELECT id FROM users WHERE email = 'tbrooks@patriots.uttyler.edu'),
    'Desk lamp with USB charging port',
    'Three brightness levels, bends to any angle. Great for late-night studying.',
-   1800, 'furniture', 'like_new', 'Patriot Village main office'),
+   1800, 'dorm', 'like_new', 'Patriot Village main office'),
 
   ((SELECT id FROM users WHERE email = 'mjohnson@patriots.uttyler.edu'),
    'Fi-Fine microphone with desk arm',

@@ -56,6 +56,7 @@ function renderClientAddress(req) {
   return edge;
 }
 function productionBoundary(config) {
+  let diagnosticCount = 0;
   const host = config.production ? new URL(config.origin).host : null;
   return (req, res, next) => {
     if (!config.production) return next();
@@ -65,6 +66,33 @@ function productionBoundary(config) {
     const peerAllowed = render ? validAddress(peer) : ['127.0.0.1', '::ffff:127.0.0.1'].includes(peer);
     if (!peerAllowed || req.get('x-forwarded-proto') !== 'https' ||
         req.get('host')?.toLowerCase() !== host || !validAddress(address)) {
+      // Temporary staging diagnostic: no raw addresses, headers or credentials.
+      if (req.method === 'GET' && req.path === '/api/health' && diagnosticCount < 20) {
+        diagnosticCount += 1;
+        const xff = req.get('x-forwarded-for');
+        const edge = req.get('cf-connecting-ip');
+        const trueClient = req.get('true-client-ip');
+        const proto = req.get('x-forwarded-proto');
+        const chain = typeof xff === 'string' && xff.length <= 1024
+          ? xff.split(',').map(value => value.trim()) : [];
+        console.warn('UM_PROXY_DIAG ' + JSON.stringify({
+          mode: render ? 'render' : 'local',
+          peerValid: validAddress(peer), peerAllowed,
+          hostPresent: typeof req.get('host') === 'string',
+          hostMatches: req.get('host')?.toLowerCase() === host,
+          protoPresent: typeof proto === 'string', protoHttps: proto === 'https',
+          protoContainsHttps: typeof proto === 'string' && proto.split(',').some(v => v.trim() === 'https'),
+          cfPresent: typeof edge === 'string', cfValid: validAddress(edge),
+          trueClientValid: validAddress(trueClient), trueClientMatchesCf: validAddress(edge) && edge === trueClient,
+          xffPresent: typeof xff === 'string', xffCount: chain.length,
+          xffAllValid: chain.length > 0 && chain.every(validAddress),
+          cfPositions: validAddress(edge) ? chain.flatMap((v, i) => v === edge ? [i] : []) : [],
+          trueClientPositions: validAddress(trueClient) ? chain.flatMap((v, i) => v === trueClient ? [i] : []) : [],
+          peerPositions: validAddress(peer) ? chain.flatMap((v, i) => v === peer ? [i] : []) : [],
+          cfRayPresent: typeof req.get('cf-ray') === 'string',
+          addressAccepted: validAddress(address)
+        }));
+      }
       return res.status(403).json({ error: 'Invalid secure proxy request.' });
     }
     req.unimarketClientAddress = address;

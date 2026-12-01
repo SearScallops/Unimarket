@@ -42,6 +42,11 @@ app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use('/api', noStore);
 app.use(productionBoundary(config));
+if (process.env.UNIMARKET_MAIL_MODE === 'staging-console') {
+  const staging = require('./staging-console');
+  app.use(staging.stagingGate(process.env));
+  app.get('/api/staging-proxy-identity', staging.proxyFingerprint);
+}
 app.use('/api', sameOriginWrite);
 
 // Let the server read JSON sent from the app

@@ -20,7 +20,13 @@ function validateConfig(env = process.env, { mailMode, filesystem = fs, root = p
   try { verificationKey(env); } catch { fail('UNIMARKET_CODE_SECRET'); }
   // Detect obvious placeholders; entropy itself cannot be proven by validation.
   if (new Set(env.UNIMARKET_CODE_SECRET.toLowerCase()).size < 8) fail('UNIMARKET_CODE_SECRET (generate a random key)');
-  try { if (mailMode(env) !== 'email') fail('email delivery'); } catch { fail('email delivery'); }
+  try {
+    const delivery = mailMode(env);
+    if (env.UNIMARKET_MAIL_MODE === 'staging-console') {
+      require('./staging-console').assertStaging(env);
+      if (delivery !== 'console') fail('email delivery');
+    } else if (delivery !== 'email') fail('email delivery');
+  } catch { fail('email delivery'); }
   const proxyMode = env.UNIMARKET_PROXY_MODE;
   if (!['local', 'render'].includes(proxyMode)) fail('UNIMARKET_PROXY_MODE (local or render required)');
   if (proxyMode === 'render' && (env.RENDER !== 'true' || !env.PORT)) fail('Render runtime (RENDER and PORT required)');

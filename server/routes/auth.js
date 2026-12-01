@@ -32,7 +32,6 @@ const accountLocked=(res,retry)=>retryResponse(res,retry,'Too many incorrect ver
 // Keep development console codes available; production requires configured email delivery.
 router.post('/request-code', async (req,res)=>{
   const email=studentEmail(req.body?.email);
-  if(process.env.UNIMARKET_MAIL_MODE==='staging-console'&&!require('../staging-console').allowedEmail(email))return res.status(403).json({error:'Staging account not allowed.'});
   const rawName=req.body?.displayName;
   const displayName=typeof rawName==='string'?rawName.trim():'';
   if(!email)
@@ -88,7 +87,6 @@ router.post('/verify-code',async(req,res)=>{
   const email=studentEmail(req.body?.email),code=typeof req.body?.code==='string'?req.body.code.trim():'';
   const invalid=()=>res.status(400).json({error:'That code is invalid or expired. Request a new one.'});
   if(!email||!/^\d{6}$/.test(code))return invalid();
-  if(process.env.UNIMARKET_MAIL_MODE==='staging-console'&&!require('../staging-console').allowedEmail(email))return invalid();
   if(!enforceAuthThrottle(authThrottle,'verify',req,res))return;
   let mode,key;try{mode=mailMode();key=verificationKey();}catch(e){return res.status(503).json({error:'Authentication is not configured.'});}
   let c;try{c=await pool.connect();await c.query('BEGIN');

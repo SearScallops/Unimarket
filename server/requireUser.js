@@ -32,7 +32,6 @@ async function requireUser(req, res, next) {
       return res.status(401).json({ error: 'Please log in.' });
     }
 
-    if (typeof process !== 'undefined' && process.env.UNIMARKET_MAIL_MODE === 'staging-console' && !require('./staging-console').allowedEmail(result.rows[0].email)) return res.status(401).json({ error: 'Please log in.' });
     // Attach the student to the request so the next step knows who it is
     req.user = result.rows[0];
     next();

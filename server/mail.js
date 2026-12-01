@@ -10,7 +10,6 @@ function mailProvider(env = process.env) {
   const production = env.NODE_ENV === 'production';
   const gmailConfigured = Boolean(env.GMAIL_USER && env.GMAIL_APP_PASSWORD);
   const resendConfigured = Boolean(env.RESEND_API_KEY && env.UNIMARKET_MAIL_FROM);
-  if (mode === 'staging-console') { require('./staging-console').assertStaging(env); return 'console'; }
   if (mode === 'console' && !production) return 'console';
   if (mode && mode !== 'email') throw new Error('Email delivery is not configured.');
   if (gmailConfigured) return 'gmail';
@@ -27,7 +26,6 @@ function mailMode(env = process.env) {
 async function sendCode(email, code, { env = process.env, fetcher = globalThis.fetch, logger = console } = {}) {
   const provider = mailProvider(env);
   if (provider === 'console') {
-    if (env.UNIMARKET_MAIL_MODE === 'staging-console' && !require('./staging-console').allowedEmail(email)) throw Error('Staging account not allowed.');
     logger.log(`[DEV] Verification code for ${email}: ${code}`);
     return false;
   }

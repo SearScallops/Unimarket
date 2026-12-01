@@ -32,7 +32,7 @@ VALUES
   ((SELECT id FROM users WHERE email = 'tbrooks@patriots.uttyler.edu'),
    'Desk lamp with USB charging port',
    'Three brightness levels, bends to any angle. Great for late-night studying.',
-   1800, 'furniture', 'like_new', 'Patriot Village main office'),
+   1800, 'dorm', 'like_new', 'Patriot Village main office'),
 
   ((SELECT id FROM users WHERE email = 'mjohnson@patriots.uttyler.edu'),
    'Fi-Fine microphone with desk arm',
@@ -81,3 +81,10 @@ FROM (VALUES
 ) AS p(title, url)
 JOIN listings l ON l.title = p.title
 ON CONFLICT (listing_id, position) DO NOTHING;
+
+-- Course details for the sample textbooks, so the Textbooks filters
+-- (department, course, edition) have something to show. Safe to rerun.
+UPDATE listings SET department = 'MATH', course_number = '2413', edition = '8th', author = 'James Stewart'
+  WHERE title = 'Calculus: Early Transcendentals, 8th Ed.' AND department IS NULL;
+UPDATE listings SET department = 'CHEM', course_number = '2323'
+  WHERE title = 'Organic Chemistry textbook + study guide' AND department IS NULL;

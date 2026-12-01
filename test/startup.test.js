@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { runStartupMigrations, startServer } = require('../server/startup');
+const { runStartupMigrations, startServer, startupMigrations } = require('../server/startup');
 
 function fixture({ listenError } = {}) {
   const events = [];
@@ -56,7 +56,7 @@ function migrationFixture({ recorded, fail, rollbackFails = false } = {}) {
   return { pool: { async connect() { return client; } }, queries, releases, error };
 }
 const readFile = async (file, encoding) => {
-  assert.match(file, /roommate-messaging\.sql$/);
+  assert.ok(startupMigrations.some(name => file.endsWith(name)));
   assert.equal(encoding, 'utf8');
   return sql;
 };
@@ -68,7 +68,8 @@ test('migration holds a transaction lock before DDL and records the checksum bef
   assert.equal(statements[0], 'BEGIN');
   assert.ok(statements.findIndex(s => s.includes('pg_advisory_xact_lock')) < statements.findIndex(s => s.startsWith('CREATE TABLE')));
   assert.ok(statements.includes(sql));
-  assert.deepEqual(f.queries.at(-2).params, ['roommate-messaging.sql', checksum]);
+  assert.deepEqual(startupMigrations, ['roommate-messaging.sql', 'sample-data-fixes.sql']);
+  assert.deepEqual(f.queries.filter(q => q.statement.startsWith('INSERT INTO')).map(q => q.params), startupMigrations.map(name => [name, checksum]));
   assert.match(statements.at(-2), /^INSERT INTO public.unimarket_schema_migrations/);
   assert.equal(statements.at(-1), 'COMMIT');
   assert.deepEqual(f.releases, [undefined]);
@@ -90,7 +91,7 @@ test('Windows CRLF and LF produce the same migration checksum', async () => {
   const a = migrationFixture(), b = migrationFixture();
   await runStartupMigrations(a.pool, { readFile: async () => 'SELECT 1;\r\nSELECT 2;' });
   await runStartupMigrations(b.pool, { readFile: async () => 'SELECT 1;\nSELECT 2;' });
-  assert.deepEqual(a.queries.at(-2).params, b.queries.at(-2).params);
+  assert.deepEqual(a.queries.filter(q => q.statement.startsWith('INSERT INTO')).map(q => q.params), b.queries.filter(q => q.statement.startsWith('INSERT INTO')).map(q => q.params));
 });
 test('migration errors roll back and do not disclose database details or record success', async () => {
   const f = migrationFixture({ fail: sql });
@@ -109,4 +110,21 @@ test('missing migration file prevents connection acquisition and fails startup',
   await assert.rejects(runStartupMigrations({ connect: async () => assert.fail('must not connect') }, {
     readFile: async () => { throw err; }
   }), e => e.cause === err && /ENOENT/.test(e.message));
+});
+
+test('an existing ledger with only the roommate migration applies and records only the upstream sample fix', async () => {
+  const f = migrationFixture();
+  const connect = f.pool.connect;
+  f.pool.connect = async () => {
+    const client = await connect();
+    const query = client.query.bind(client);
+    client.query = async (statement, params) => {
+      const result = await query(statement, params);
+      return statement.startsWith('SELECT checksum') && params[0] === 'roommate-messaging.sql' ? { rows: [{ checksum }] } : result;
+    };
+    return client;
+  };
+  await runStartupMigrations(f.pool, { readFile });
+  assert.deepEqual(f.queries.filter(q => q.statement.startsWith('INSERT INTO')).map(q => q.params), [['sample-data-fixes.sql', checksum]]);
+  assert.equal(f.queries.filter(q => q.statement === sql).length, 1);
 });

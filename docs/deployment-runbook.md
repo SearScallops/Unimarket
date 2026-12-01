@@ -2,7 +2,7 @@
 
 Status: release preparation, not a deployed service. This runbook assumes the
 existing single Node process and same-host HTTPS proxy contract. No hosting
-provider, domain, retention policy or production credentials have been selected.
+provider, domain, retention policy or production credentials have been selected for that contract. For the separate Render staging candidate see [Render staging](render-staging.md).
 Do not substitute the development database, `.env`, upload folder or test mail
 mode. Obtain owner approval before provisioning, deployment or restoration.
 

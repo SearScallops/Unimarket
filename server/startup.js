@@ -5,7 +5,7 @@ const { configureHttpServer } = require('./http-security');
 
 // Only reviewed, transaction-compatible incremental migrations belong here.
 // db/setup.sql remains the prerequisite for a fresh database.
-const startupMigrations = ['roommate-messaging.sql'];
+const startupMigrations = ['roommate-messaging.sql', 'sample-data-fixes.sql'];
 const migrationLock = 1849734521;
 
 async function runStartupMigrations(pool, { readFile = fs.readFile } = {}) {

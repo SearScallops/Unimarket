@@ -75,3 +75,26 @@ test('startup passes the configured loopback host to the HTTP listener', async (
   } };
   assert.equal(await startServer({ app, pool: {}, port: 3001, host: '127.0.0.1', migrate: async () => {}, startReservationExpiry: () => {}, log: { log() {} } }), server);
 });
+
+test('Render mode binds to the platform port and requires explicit Render runtime', t => {
+  const f = fixture(t);
+  const overrides = { UNIMARKET_PROXY_MODE: 'render', RENDER: 'true', PORT: '10000' };
+  assert.deepEqual(f.validate(overrides), { production: true, host: '0.0.0.0', port: 10000, origin: 'https://market.example', uploadDir: fs.realpathSync(f.upload), proxyMode: 'render' });
+  for (const bad of [{ RENDER: undefined }, { RENDER: 'false' }, { PORT: undefined }, { UNIMARKET_PROXY_MODE: 'unknown' }]) assert.throws(() => f.validate({ ...overrides, ...bad }));
+});
+test('Render boundary uses the matching edge address and XFF suffix, not a caller-supplied prefix', () => {
+  const config = { production: true, origin: 'https://market.example', proxyMode: 'render' };
+  for (const prefix of ['', '198.51.100.2, ', '198.51.100.3, 198.51.100.4, ']) {
+    const { req, passed } = request(config, { peer: '10.0.0.2', headers: { 'x-forwarded-for': prefix + '192.0.2.20', 'cf-connecting-ip': '192.0.2.20' } });
+    assert.equal(passed, true);
+    assert.equal(req.unimarketClientAddress, '192.0.2.20');
+    assert.equal(enforceAuthThrottle((kind, ip) => { assert.equal(ip, '192.0.2.20'); return 0; }, 'request', req, {}), true);
+  }
+});
+test('Render boundary rejects absent, inconsistent or malformed forwarding and wrong host or protocol', () => {
+  const config = { production: true, origin: 'https://market.example', proxyMode: 'render' };
+  for (const bad of [{ 'cf-connecting-ip': undefined }, { 'cf-connecting-ip': '198.51.100.1' }, { 'cf-connecting-ip': '192.0.2.20, 198.51.100.1' }, { 'x-forwarded-for': '192.0.2.20, 198.51.100.1' }, { 'x-forwarded-for': 'bogus, 192.0.2.20' }, { 'x-forwarded-for': undefined }, { 'x-forwarded-for': '198.51.100.1, '.repeat(17) + '192.0.2.20' }, { 'x-forwarded-proto': 'http' }, { 'x-forwarded-proto': 'https,http' }, { host: 'other.example' }]) {
+    const result = request(config, { peer: '10.0.0.2', headers: { 'cf-connecting-ip': '192.0.2.20', ...bad } });
+    assert.equal(result.passed, false); assert.equal(result.res.code, 403); assert.equal(result.req.unimarketClientAddress, undefined);
+  }
+});

@@ -6,7 +6,7 @@ UniMarket is a UT Tyler student capstone marketplace, not an official university
 service. The application is a mobile-first PWA using vanilla HTML/CSS/JavaScript,
 Express on Node.js and PostgreSQL. No separate frontend build is required.
 The supported production contract is a single application process behind a
-same-host HTTPS reverse proxy, not an approved multi-instance topology.
+same-host HTTPS reverse proxy, not an approved multi-instance topology. Render compatibility is a separate [staging candidate](render-staging.md), pending hosted acceptance.
 
 | Layer | Entry points and maintenance responsibility |
 | --- | --- |
@@ -53,7 +53,7 @@ requirement warrants it rather than repeating all past manual checks.
 
 ## Operating boundaries
 
-- Production must use the exact validated HTTPS origin, same-host proxy,
+- Production must use the exact validated HTTPS origin, approved proxy topology,
   external persistent upload directory, explicit database URL, private code
   secret and functioning email provider. Never use console mail in production.
 - Use the [production configuration](production-configuration.md) and
@@ -61,7 +61,7 @@ requirement warrants it rather than repeating all past manual checks.
   for preflight, staging, backup, public health and rollback. Do not run
   production probes or change the development environment merely for local QA.
 - Fresh database installation and reviewed incremental migrations are different
-  operations. Startup registers `roommate-messaging.sql`; it is not a general
+  operations. Startup registers `roommate-messaging.sql` and `sample-data-fixes.sql`; it is not a general
   schema upgrade mechanism for arbitrary legacy installations. See
   [migration management](database-migrations.md).
 - Only an authorised database operator may grant or revoke moderator access.

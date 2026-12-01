@@ -21,8 +21,11 @@ function validateConfig(env = process.env, { mailMode, filesystem = fs, root = p
   // Detect obvious placeholders; entropy itself cannot be proven by validation.
   if (new Set(env.UNIMARKET_CODE_SECRET.toLowerCase()).size < 8) fail('UNIMARKET_CODE_SECRET (generate a random key)');
   try { if (mailMode(env) !== 'email') fail('email delivery'); } catch { fail('email delivery'); }
-  if (env.UNIMARKET_PROXY_MODE !== 'local') fail('UNIMARKET_PROXY_MODE (local required)');
-  // A persistent pre-provisioned directory, outside the repository and public tree.
+  const proxyMode = env.UNIMARKET_PROXY_MODE;
+  if (!['local', 'render'].includes(proxyMode)) fail('UNIMARKET_PROXY_MODE (local or render required)');
+  if (proxyMode === 'render' && (env.RENDER !== 'true' || !env.PORT)) fail('Render runtime (RENDER and PORT required)');
+  // A pre-provisioned directory outside the repository and public tree.
+  // Persistence is an operational requirement, not something stat can prove.
   let uploadDir;
   try {
     if (!env.UNIMARKET_UPLOAD_DIR || !path.isAbsolute(env.UNIMARKET_UPLOAD_DIR)) fail('UNIMARKET_UPLOAD_DIR');
@@ -34,20 +37,34 @@ function validateConfig(env = process.env, { mailMode, filesystem = fs, root = p
     if (inside(relative) || inside(reverse) || !filesystem.statSync(uploadDir).isDirectory()) fail('UNIMARKET_UPLOAD_DIR');
     filesystem.accessSync(uploadDir, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
   } catch { fail('UNIMARKET_UPLOAD_DIR (existing writable directory outside repository required)'); }
-  return { production, port: Number(port), host: '127.0.0.1', origin: origin.origin, uploadDir };
+  return { production, port: Number(port), host: proxyMode === 'render' ? '0.0.0.0' : '127.0.0.1', origin: origin.origin, uploadDir, ...(proxyMode === 'render' ? { proxyMode } : {}) };
 }
 
 // The local TLS proxy MUST overwrite these headers, not append client values.
+// Render mode is a staging candidate for isolated public-only Render ingress.
+// Require agreement between the edge client header and the appended XFF suffix.
+// Hosted verification must establish that the platform overwrites the former
+// and appends the real address as the latter; never trust the leftmost XFF.
 // No global Express trust proxy setting: trust applies only at this boundary.
+const validAddress = value => typeof value === 'string' && !value.includes('%') && isIP(value) !== 0;
+function renderClientAddress(req) {
+  const forwarded = req.get('x-forwarded-for');
+  const edge = req.get('cf-connecting-ip');
+  if (!validAddress(edge) || typeof forwarded !== 'string' || forwarded.length > 1024) return null;
+  const chain = forwarded.split(',').map(value => value.trim());
+  if (chain.length > 16 || !chain.every(validAddress) || chain.at(-1) !== edge) return null;
+  return edge;
+}
 function productionBoundary(config) {
   const host = config.production ? new URL(config.origin).host : null;
   return (req, res, next) => {
     if (!config.production) return next();
     const peer = req.socket?.remoteAddress;
-    const address = req.get('x-forwarded-for');
-    if (!['127.0.0.1', '::ffff:127.0.0.1'].includes(peer) ||
-        req.get('x-forwarded-proto') !== 'https' || req.get('host')?.toLowerCase() !== host ||
-        typeof address !== 'string' || !isIP(address) || address.includes('%')) {
+    const render = config.proxyMode === 'render';
+    const address = render ? renderClientAddress(req) : req.get('x-forwarded-for');
+    const peerAllowed = render ? validAddress(peer) : ['127.0.0.1', '::ffff:127.0.0.1'].includes(peer);
+    if (!peerAllowed || req.get('x-forwarded-proto') !== 'https' ||
+        req.get('host')?.toLowerCase() !== host || !validAddress(address)) {
       return res.status(403).json({ error: 'Invalid secure proxy request.' });
     }
     req.unimarketClientAddress = address;

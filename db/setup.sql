@@ -22,3 +22,4 @@ END $$;
 \ir support.sql
 \ir integration.sql
 \ir roommate-messaging.sql
+\ir sample-data-fixes.sql

@@ -5,8 +5,8 @@ Do not run setup against an existing installation. Startup does not install the
 full application schema. The legacy setup scripts have their own transaction
 boundaries; the full fresh installation is not yet one atomic operation.
 
-Startup records the reviewed incremental migration `roommate-messaging.sql` in
-`public.unimarket_schema_migrations`. Its existing idempotent SQL is executed once
+Startup records the reviewed incremental migrations `roommate-messaging.sql` and
+`sample-data-fixes.sql` in `public.unimarket_schema_migrations`. Their repeat-safe SQL is executed once
 when the ledger is adopted, including for databases already upgraded manually.
 The migration and ledger insertion share a transaction on one connection, with
 a transaction-scoped advisory lock to serialise concurrent startup processes.

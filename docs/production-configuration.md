@@ -1,6 +1,6 @@
 # Production configuration (P6.1)
 
-The current supported production topology is one Node process behind a TLS
+The original supported production topology is one Node process behind a TLS
 reverse proxy on the same trusted host. This is an explicit deployment contract,
 not a claim that the application is already deployed. Container or managed
 platform proxies that connect over other interfaces require a separately
@@ -22,7 +22,7 @@ Never copy the development database URL or console mail settings into production
 | `UNIMARKET_MAIL_MODE` | `email` recommended; console is forbidden in production |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Both required if using Gmail |
 | `RESEND_API_KEY`, `UNIMARKET_MAIL_FROM` | Both required if using Resend instead of Gmail |
-| `UNIMARKET_PROXY_MODE` | `local` |
+| `UNIMARKET_PROXY_MODE` | `local`; `render` is a public-only staging candidate (see [Render staging](render-staging.md)) |
 | `UNIMARKET_UPLOAD_DIR` | Absolute path to an existing writable persistent directory outside the checkout (not an ancestor of the checkout) |
 
 Generate the secret locally using `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
@@ -35,7 +35,7 @@ certificate verification settings for PostgreSQL; do not disable verification.
 
 ## Reverse proxy contract
 
-The Node server binds to `127.0.0.1` in production. The proxy must terminate
+In `local` proxy mode, the Node server binds to `127.0.0.1`. The proxy must terminate
 HTTPS, redirect public HTTP to HTTPS, validate the public host, and overwrite
 (not append) inbound forwarding headers. For example, within the correct
 HTTPS virtual host of a same-host Nginx deployment:
@@ -80,3 +80,5 @@ the development and CI response retains its student count.
 Production verification must occur on the chosen host; unit tests do not
 establish actual proxy behaviour or delivery of verification emails. This patch
 does not alter the schema or provision infrastructure.
+
+For the separate Render staging candidate, follow [Render staging](render-staging.md). The local contract remains unchanged.
